@@ -1,6 +1,6 @@
 # 任务一报告：World of Zuul 代码结构与设计缺陷分析
 
-> 工程：`world-of-zuul-1-template`（`cn.edu.whut.sept.zuul`，6 个类，约 250 行）
+> 工程：`world-of-zuul-1-template`（`cn.edu.whut.sept.zuul`，6 个类、341 行，含注释与空行）
 > 内容：类清单与职责、类间协作、`go east` 全链路追踪、Parser/CommandWords 的拆分理由、新增命令的改动成本
 > 结论：当前实现能跑，但命令分派是 if-else 硬编码，新增命令要改 Game 本身，违反开闭原则；这是任务书点名的设计缺陷。
 
@@ -63,7 +63,7 @@ classDiagram
 
     Main ..> Game : 创建并启动
     Game *-- Parser : 持有
-    Game *-- Room : currentRoom（组合，随游戏存活）
+    Game --> Room : currentRoom（关联，仅持有引用）
     Game ..> Command : 消费
     Parser *-- CommandWords : 持有
     Parser ..> Command : 创建
@@ -72,7 +72,7 @@ classDiagram
 
 读图要点：
 
-- `Game` 与 `Parser` 是**组合**（`new` 在构造函数里，生命周期一致）；`Game` 与 `currentRoom` 是**关联**：换房间只是换引用，房间对象始终由 `createRooms()` 里的局部变量创建、由出口表长期引用，不会随 `goRoom()` 结束而消失。
+- `Game` 与 `Parser` 是**组合**（`new` 在构造函数里，生命周期一致）；`Game` 与 `currentRoom` 是**关联**：`Game` 只在 `createRooms()` 里创建房间并 `setExit` 连边，之后仅持有 `currentRoom` 一个引用；房间的归属是 `exits` 图本身（房间之间互相引用），换房间只是换引用，`Game` 销毁也不会连带销毁房间，因此不构成"整体—部分"的组合关系。
 - `Command` 是**一次性值对象**：每轮循环 `new` 一个，用完即弃，不持有任何房间/玩家状态。
 - `Room --> Room` 是图的边：`exits` 的键是方向字符串，值是另一个 `Room` 的引用，构成有向图（样例中出入口互逆）。
 - 依赖方向基本是单向的：`Game → Parser → CommandWords`，`Game → Room`；没有类反过来依赖 `Game`，这是一个好底子（后面改命令体系时可以保留）。
