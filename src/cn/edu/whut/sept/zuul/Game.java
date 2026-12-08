@@ -1,5 +1,7 @@
 package cn.edu.whut.sept.zuul;
 
+import java.io.PrintStream;
+
 /**
  * 该类是“World-of-Zuul”应用程序的主类。
  * 《World of Zuul》是一款简单的文本冒险游戏。用户可以在一些房间组成的迷宫中探险。
@@ -12,10 +14,10 @@ package cn.edu.whut.sept.zuul;
  *
  * 本类承担四项职责：
  * <ul>
- *   <li>装配：在构造函数中创建 5 个房间、连接出口，并创建解析器；</li>
+ *   <li>装配：在构造函数中创建 5 个房间、连接出口，并创建上下文与解析器；</li>
  *   <li>驱动：{@code play()} 中“读命令 → 处理命令”的主循环；</li>
  *   <li>分派：{@code processCommand()} 按命令词选择具体处理逻辑；</li>
- *   <li>状态：保存玩家当前所在房间 {@code currentRoom}，并在 go 命令成功后更新。</li>
+ *   <li>状态：经 {@link GameContext} 保存当前房间、输出通道与结束标志。</li>
  * </ul>
  *
  * 已知设计缺陷：命令分派是一串 if-else，每新增一条命令都必须修改本类；同时
@@ -32,18 +34,23 @@ public class Game
     /** 输入解析器，负责把用户键入的文本转换成 {@link Command}；在构造函数中创建。 */
     private Parser parser;
 
-    /** 玩家当前所在的房间；初始为 outside，随 go 命令成功执行而更新。 */
-    private Room currentRoom;
+    /** 游戏上下文：当前房间、输出通道与结束标志都集中在这里。 */
+    private GameContext context;
 
     /**
-     * 创建游戏并初始化内部数据和解析器.
+     * 创建游戏并初始化内部数据、上下文和解析器.
      *
-     * 构造顺序：先建迷宫（{@code createRooms}），再建解析器（{@link Parser}）。解析器构造时
-     * 会同时创建命令词表并绑定标准输入。
+     * 构造顺序：先建迷宫（{@code createRooms} 返回起点房间），再用起点房间与入口
+     * 传入的输出流创建 {@link GameContext}，最后创建解析器（{@link Parser}）。
+     * 解析器构造时会同时创建命令词表并绑定标准输入。
+     *
+     * @param out 面向玩家的输出通道；入口传入标准输出，测试可传基于
+     *            {@link java.io.ByteArrayOutputStream} 的流以捕获输出
      */
-    public Game()
+    public Game(PrintStream out)
     {
-        createRooms();
+        Room startRoom = createRooms();
+        context = new GameContext(startRoom, out);
         parser = new Parser();
     }
 
@@ -52,9 +59,10 @@ public class Game
      *
      * 样例地图共 5 个房间：outside 居中，东接 theater、南接 lab、西接 pub；
      * lab 东接 office。所有出口都成对设置，保证玩家可以原路返回。
-     * 方法结束时把起点设为 outside。
+     *
+     * @return 游戏起点房间（outside），由调用方放入 {@link GameContext}
      */
-    private void createRooms()
+    private Room createRooms()
     {
         Room outside, theater, pub, lab, office;
 
@@ -79,15 +87,14 @@ public class Game
 
         office.setExit("west", lab);
 
-        currentRoom = outside;  // start game outside
+        return outside;  // start game outside
     }
 
     /**
      * 游戏主控循环，直到用户输入退出命令后结束整个程序.
      *
-     * 循环语义：每轮先由 {@link Parser#getCommand()} 读取并解析一条命令，再交给
-     * {@code processCommand(Command)} 执行；只要它返回 false 就继续下一轮，
-     * 返回 true（用户输入不带参数的 quit）时跳出循环并打印告别语。
+     * 循环语义：只要 {@link GameContext#isFinished()} 为 false，就继续读取并处理命令；
+     * quit 命令通过 {@link GameContext#finish()} 置位结束标志，循环结束后打印告别语。
      * 主循环本身不解析输入、不判断命令合法性，这些都交给 {@link Parser} 与
      * {@link CommandWords}。
      */
@@ -95,31 +102,27 @@ public class Game
     {
         printWelcome();
 
-        // Enter the main command loop.  Here we repeatedly read commands and
-        // execute them until the game is over.
-
-        boolean finished = false;
-        while (! finished) {
+        while (!context.isFinished()) {
             Command command = parser.getCommand();
-            finished = processCommand(command);
+            processCommand(command);
         }
-        System.out.println("Thank you for playing.  Good bye.");
+        context.println("Thank you for playing.  Good bye.");
     }
 
     /**
      * 向用户输出欢迎信息.
      *
-     * 先打印三行欢迎语，再打印起点房间的长描述（描述 + 出口列表），
-     * 让玩家一进入游戏就知道自己在哪、能往哪走。
+     * 通过 {@link GameContext} 输出三行欢迎语与空行，再打印起点房间的长描述
+     * （描述 + 出口列表），让玩家一进入游戏就知道自己在哪、能往哪走。
      */
     private void printWelcome()
     {
-        System.out.println();
-        System.out.println("Welcome to the World of Zuul!");
-        System.out.println("World of Zuul is a new, incredibly boring adventure game.");
-        System.out.println("Type 'help' if you need help.");
-        System.out.println();
-        System.out.println(currentRoom.getLongDescription());
+        context.println("");
+        context.println("Welcome to the World of Zuul!");
+        context.println("World of Zuul is a new, incredibly boring adventure game.");
+        context.println("Type 'help' if you need help.");
+        context.println("");
+        context.println(context.getCurrentRoom().getLongDescription());
     }
 
     /**
@@ -127,27 +130,24 @@ public class Game
      *
      * 分派语义（命令词精确匹配、区分大小写）：
      * <ul>
-     *   <li>未知命令（{@link Command#isUnknown()} 为 true）：打印“无法识别”，返回 false；</li>
-     *   <li>"help"：打印帮助与命令词表，返回 false；</li>
-     *   <li>"go"：转给 {@code goRoom(Command)} 处理，返回 false；</li>
-     *   <li>"quit"：转给 {@code quit(Command)}，其返回值即“是否结束游戏”；</li>
+     *   <li>未知命令（{@link Command#isUnknown()} 为 true）：打印“无法识别”；</li>
+     *   <li>"help"：打印帮助与命令词表；</li>
+     *   <li>"go"：转给 {@code goRoom(Command)} 处理；</li>
+     *   <li>"quit"：转给 {@code quit(Command)}，由它决定是否置位结束标志；</li>
      *   <li>其它：理论不可达（Parser 只放行白名单词），但若词表与分支不同步就会出现，
-     *       此时不打印任何提示、直接返回 false，命令被静默忽略。</li>
+     *       此时不打印任何提示、直接返回，命令被静默忽略。</li>
      * </ul>
      *
-     * 注意：本方法只负责“选择哪个处理方法”，具体行为在各自的方法里；
-     * 返回值统一表示“游戏是否结束”，而不是“命令是否执行成功”。
+     * 本方法不再返回 boolean：“是否结束游戏”改由 {@link GameContext#isFinished()} 表达，
+     * quit 命令通过 {@link GameContext#finish()} 置位。
      *
      * @param command 待处理的游戏指令，由解析器从用户输入内容生成，不应为 null
-     * @return 如果执行的是游戏结束指令，则返回true，否则返回false
      */
-    private boolean processCommand(Command command)
+    private void processCommand(Command command)
     {
-        boolean wantToQuit = false;
-
         if(command.isUnknown()) {
-            System.out.println("I don't know what you mean...");
-            return false;
+            context.println("I don't know what you mean...");
+            return;
         }
 
         String commandWord = command.getCommandWord();
@@ -158,10 +158,9 @@ public class Game
             goRoom(command);
         }
         else if (commandWord.equals("quit")) {
-            wantToQuit = quit(command);
+            quit(command);
         }
         // else command not recognised.
-        return wantToQuit;
     }
 
     // implementations of user commands:
@@ -175,10 +174,10 @@ public class Game
      */
     private void printHelp()
     {
-        System.out.println("You are lost. You are alone. You wander");
-        System.out.println("around at the university.");
-        System.out.println();
-        System.out.println("Your command words are:");
+        context.println("You are lost. You are alone. You wander");
+        context.println("around at the university.");
+        context.println("");
+        context.println("Your command words are:");
         parser.showCommands();
     }
 
@@ -190,7 +189,7 @@ public class Game
      * <ul>
      *   <li>没有第二词（如只输入 go）：打印 "Go where?"，房间不变；</li>
      *   <li>有第二词但该方向没有出口：打印 "There is no door!"，房间不变；</li>
-     *   <li>找到出口：把 {@code currentRoom} 指向相邻房间，并打印新房间的长描述。</li>
+     *   <li>找到出口：把上下文中的当前房间指向相邻房间，并打印新房间的长描述。</li>
      * </ul>
      *
      * 方向词直接取自用户输入，未经大小写转换，因此必须与 {@code setExit} 时使用的
@@ -202,42 +201,40 @@ public class Game
     {
         if(!command.hasSecondWord()) {
             // if there is no second word, we don't know where to go...
-            System.out.println("Go where?");
+            context.println("Go where?");
             return;
         }
 
         String direction = command.getSecondWord();
 
         // Try to leave current room.
-        Room nextRoom = currentRoom.getExit(direction);
+        Room nextRoom = context.getCurrentRoom().getExit(direction);
 
         if (nextRoom == null) {
-            System.out.println("There is no door!");
+            context.println("There is no door!");
         }
         else {
-            currentRoom = nextRoom;
-            System.out.println(currentRoom.getLongDescription());
+            context.setCurrentRoom(nextRoom);
+            context.println(context.getCurrentRoom().getLongDescription());
         }
     }
 
     /**
      * 执行Quit指令，用户退出游戏。如果用户在命令中输入了其他参数，则进一步询问用户是否真的退出.
      *
-     * 只有不带第二词的 quit 才真正结束游戏；带第二词（如 "quit now"）时打印
-     * "Quit what?" 并让玩家留在游戏中。这一设计用于防止误触，但也意味着
-     * 用户不会得到第二次确认机会。
+     * 只有不带第二词的 quit 才真正结束游戏：它调用 {@link GameContext#finish()}，
+     * 使主循环在下一轮条件判断时退出；带第二词（如 "quit now"）时只打印提示，
+     * 游戏继续。
      *
      * @param command 待检查的 quit 命令
-     * @return 如果游戏需要退出则返回true，否则返回false
      */
-    private boolean quit(Command command)
+    private void quit(Command command)
     {
         if(command.hasSecondWord()) {
-            System.out.println("Quit what?");
-            return false;
+            context.println("Quit what?");
         }
         else {
-            return true;  // signal that we want to quit
+            context.finish();  // signal that we want to quit
         }
     }
 }

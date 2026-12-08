@@ -7,6 +7,9 @@ package cn.edu.whut.sept.zuul;
  * 入口刻意保持极简，不包含任何游戏逻辑，使测试代码或其他启动方式
  * （例如将来的图形界面）可以直接复用 {@link Game}。
  *
+ * 输出流在这里注入：{@code System.out} 只在入口出现一次，{@link Game} 内部
+ * 不再直接引用标准输出。
+ *
  * @author Michael Kölling and David J. Barnes
  * @author heeefiad（Javadoc 标注；原始实现见上）
  * @version 1.0
@@ -27,7 +30,7 @@ public class Main
      */
     public static void main(String[] args)
     {
-        Game game = new Game();
+        Game game = new Game(System.out);
         game.play();
     }
 }
