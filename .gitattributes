@@ -1,0 +1,4 @@
+# 换行策略：文本文件在仓库与工作区统一使用 LF。
+# 这样可消除 Windows 上的 "LF will be replaced by CRLF" 警告，并避免跨平台
+# 协作时因换行符不同产生整文件的 diff 噪声。
+* text=auto eol=lf

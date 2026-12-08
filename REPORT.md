@@ -1,6 +1,6 @@
 # 任务一报告：World of Zuul 代码结构与设计缺陷分析
 
-> 工程：`world-of-zuul-1-template`（`cn.edu.whut.sept.zuul`，6 个类；原始模板 341 行，完成 Javadoc 标注后 632 行，均含注释与空行）
+> 工程：`world-of-zuul-1-template`（`cn.edu.whut.sept.zuul`，6 个类；原始模板 341 行，完成 Javadoc 标注后约 670 行，含注释与空行）
 > 内容：类清单与职责、类间协作、`go east` 全链路追踪、Parser/CommandWords 的拆分理由、新增命令的改动成本
 > 结论：当前实现能跑，但命令分派是 if-else 硬编码，新增命令要改 Game 本身，违反开闭原则；这是任务书点名的设计缺陷。
 
@@ -215,6 +215,6 @@ Exits: west
 
 按任务书顺序，本报告对应"阅读和描述样例工程"；接下来：
 
-1. 6 个类的 Javadoc 标注已完成（见本次提交），后续把 UML 图纳入最终报告；
+1. 6 个类与包级的 Javadoc 标注已完成（见本次提交），后续把 UML 图纳入最终报告；
 2. 实施第四节的改进：`Command` 抽象化 + 工厂/注册表 + `Player`，优先落地 `look`（配合房间物品）与 `back`；
 3. 为 `Command`、`CommandWords`、`Room`、`Parser` 补单元测试，确保改造前后 `go`/`help`/`quit` 行为不回归。

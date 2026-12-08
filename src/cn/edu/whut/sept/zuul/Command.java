@@ -9,9 +9,11 @@ package cn.edu.whut.sept.zuul;
  * 分派。
  *
  * 约定：
- * - {@code commandWord == null} 表示“无法识别的命令”，由 {@link Parser#getCommand()}
- *   在首词校验失败时构造；
- * - {@code secondWord == null} 表示用户没有输入第二个词。
+ * <ul>
+ *   <li>{@code commandWord == null} 表示“无法识别的命令”，由 {@link Parser#getCommand()}
+ *       在首词校验失败时构造；</li>
+ *   <li>{@code secondWord == null} 表示用户没有输入第二个词。</li>
+ * </ul>
  *
  * 实例不可变：两个字段只在构造时赋值，之后没有任何修改方法，因此可以安全地
  * 在游戏主循环中“用完即弃”。

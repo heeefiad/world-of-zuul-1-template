@@ -11,10 +11,12 @@ package cn.edu.whut.sept.zuul;
  * 接收用户输入，并将用户输入转换成命令后开始运行游戏。
  *
  * 本类承担四项职责：
- * - 装配：在构造函数中创建 5 个房间、连接出口，并创建解析器；
- * - 驱动：play() 中“读命令 → 处理命令”的主循环；
- * - 分派：processCommand() 按命令词选择具体处理逻辑；
- * - 状态：保存玩家当前所在房间 currentRoom，并在 go 命令成功后更新。
+ * <ul>
+ *   <li>装配：在构造函数中创建 5 个房间、连接出口，并创建解析器；</li>
+ *   <li>驱动：play() 中“读命令 → 处理命令”的主循环；</li>
+ *   <li>分派：processCommand() 按命令词选择具体处理逻辑；</li>
+ *   <li>状态：保存玩家当前所在房间 currentRoom，并在 go 命令成功后更新。</li>
+ * </ul>
  *
  * 已知设计缺陷：命令分派是一串 if-else，每新增一条命令都必须修改本类；同时
  * “哪些词合法”（{@link CommandWords}）与“每个词做什么”（processCommand 的
@@ -124,12 +126,14 @@ public class Game
      * 执行用户输入的游戏指令.
      *
      * 分派语义（命令词精确匹配、区分大小写）：
-     * - 未知命令（{@link Command#isUnknown()} 为 true）：打印“无法识别”，返回 false；
-     * - "help"：打印帮助与命令词表，返回 false；
-     * - "go"：转给 {@code goRoom(Command)} 处理，返回 false；
-     * - "quit"：转给 {@code quit(Command)}，其返回值即“是否结束游戏”；
-     * - 其它：理论不可达（Parser 只放行白名单词），但若词表与分支不同步就会出现，
-     *   此时不打印任何提示、直接返回 false，命令被静默忽略。
+     * <ul>
+     *   <li>未知命令（{@link Command#isUnknown()} 为 true）：打印“无法识别”，返回 false；</li>
+     *   <li>"help"：打印帮助与命令词表，返回 false；</li>
+     *   <li>"go"：转给 {@code goRoom(Command)} 处理，返回 false；</li>
+     *   <li>"quit"：转给 {@code quit(Command)}，其返回值即“是否结束游戏”；</li>
+     *   <li>其它：理论不可达（Parser 只放行白名单词），但若词表与分支不同步就会出现，
+     *       此时不打印任何提示、直接返回 false，命令被静默忽略。</li>
+     * </ul>
      *
      * 注意：本方法只负责“选择哪个处理方法”，具体行为在各自的方法里；
      * 返回值统一表示“游戏是否结束”，而不是“命令是否执行成功”。
@@ -183,9 +187,11 @@ public class Game
      * 否则打印输出错误提示信息.
      *
      * 三种结局：
-     * - 没有第二词（如只输入 go）：打印 "Go where?"，房间不变；
-     * - 有第二词但该方向没有出口：打印 "There is no door!"，房间不变；
-     * - 找到出口：把 currentRoom 指向相邻房间，并打印新房间的长描述。
+     * <ul>
+     *   <li>没有第二词（如只输入 go）：打印 "Go where?"，房间不变；</li>
+     *   <li>有第二词但该方向没有出口：打印 "There is no door!"，房间不变；</li>
+     *   <li>找到出口：把 currentRoom 指向相邻房间，并打印新房间的长描述。</li>
+     * </ul>
      *
      * 方向词直接取自用户输入，未经大小写转换，因此必须与 setExit 时使用的
      * 小写方向词完全一致。
