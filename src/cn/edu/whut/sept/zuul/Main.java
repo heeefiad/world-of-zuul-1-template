@@ -11,14 +11,22 @@ package cn.edu.whut.sept.zuul;
  * @author heeefiad（Javadoc 标注；原始实现见上）
  * @version 1.0
  */
-public class Main {
+public class Main
+{
+    /**
+     * 私有构造器：入口类不应被实例化，全部逻辑由静态的 {@link #main(String[])} 完成。
+     */
+    private Main()
+    {
+    }
 
     /**
      * 启动 World of Zuul。
      *
      * @param args 命令行参数，本程序未使用
      */
-    public static void main(String[] args) {
+    public static void main(String[] args)
+    {
         Game game = new Game();
         game.play();
     }
