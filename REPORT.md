@@ -1,6 +1,6 @@
 # 任务一报告：World of Zuul 代码结构与设计缺陷分析
 
-> 工程：`world-of-zuul-1-template`（`cn.edu.whut.sept.zuul`，6 个类、341 行，含注释与空行）
+> 工程：`world-of-zuul-1-template`（`cn.edu.whut.sept.zuul`，6 个类；原始模板 341 行，完成 Javadoc 标注后 632 行，均含注释与空行）
 > 内容：类清单与职责、类间协作、`go east` 全链路追踪、Parser/CommandWords 的拆分理由、新增命令的改动成本
 > 结论：当前实现能跑，但命令分派是 if-else 硬编码，新增命令要改 Game 本身，违反开闭原则；这是任务书点名的设计缺陷。
 
@@ -203,12 +203,18 @@ Exits: west
 - `look` 未注册，被 `Parser` 判为 unknown，走 `isUnknown()` 分支；
 - 只给 `validCommands` 加 `"look"`、不加 `Game` 分支时，`look` 被静默忽略（见第四节）。
 
+### 标注规范上的一个发现
+
+模板中 `Game` 的类注释位于 `package` 声明之前。按 Javadoc 规范，文档注释必须紧贴它所描述的声明，因此这段注释实际不会绑定到 `Game` 类上——`javac -Xlint:all` 会给出 `Game.java:1: warning: [dangling-doc-comments] 文档注释未附加到任何声明`。标注时已将其移至类声明之前，修正后该警告消失。这说明样例代码在注释规范上本身并不完全合规。
+
+另注：本工程源码含大量中文注释，在中文 Windows 上统计行数须显式按 UTF-8 读取（如 `(Get-Content $f -Encoding UTF8).Count`），默认按 GBK 解码会系统性少算。
+
 ---
 
 ## 六、下一步
 
 按任务书顺序，本报告对应"阅读和描述样例工程"；接下来：
 
-1. 按 Javadoc 规范补齐 6 个类的类/方法/字段注释（`Game` 已有样例可参照），并把 UML 图纳入最终报告；
+1. 6 个类的 Javadoc 标注已完成（见本次提交），后续把 UML 图纳入最终报告；
 2. 实施第四节的改进：`Command` 抽象化 + 工厂/注册表 + `Player`，优先落地 `look`（配合房间物品）与 `back`；
 3. 为 `Command`、`CommandWords`、`Room`、`Parser` 补单元测试，确保改造前后 `go`/`help`/`quit` 行为不回归。
