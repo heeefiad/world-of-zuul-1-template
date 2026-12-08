@@ -1,6 +1,7 @@
 # 任务一报告：World of Zuul 代码结构与设计缺陷分析
 
 > 工程：`world-of-zuul-1-template`（`cn.edu.whut.sept.zuul`，6 个类；原始模板 341 行，完成 Javadoc 标注后约 670 行，含注释与空行）
+> 另有 `package-info.java` 提供包级文档，不含类定义。
 > 内容：类清单与职责、类间协作、`go east` 全链路追踪、Parser/CommandWords 的拆分理由、新增命令的改动成本
 > 结论：当前实现能跑，但命令分派是 if-else 硬编码，新增命令要改 Game 本身，违反开闭原则；这是任务书点名的设计缺陷。
 

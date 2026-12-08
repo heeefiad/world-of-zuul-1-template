@@ -13,13 +13,13 @@ package cn.edu.whut.sept.zuul;
  * 本类承担四项职责：
  * <ul>
  *   <li>装配：在构造函数中创建 5 个房间、连接出口，并创建解析器；</li>
- *   <li>驱动：play() 中“读命令 → 处理命令”的主循环；</li>
- *   <li>分派：processCommand() 按命令词选择具体处理逻辑；</li>
- *   <li>状态：保存玩家当前所在房间 currentRoom，并在 go 命令成功后更新。</li>
+ *   <li>驱动：{@code play()} 中“读命令 → 处理命令”的主循环；</li>
+ *   <li>分派：{@code processCommand()} 按命令词选择具体处理逻辑；</li>
+ *   <li>状态：保存玩家当前所在房间 {@code currentRoom}，并在 go 命令成功后更新。</li>
  * </ul>
  *
  * 已知设计缺陷：命令分派是一串 if-else，每新增一条命令都必须修改本类；同时
- * “哪些词合法”（{@link CommandWords}）与“每个词做什么”（processCommand 的
+ * “哪些词合法”（{@link CommandWords}）与“每个词做什么”（{@code processCommand} 的
  * 分支）是两份需要人工同步的知识。改进方向是让命令对象自带执行行为，并以
  * “命令词 → 命令对象”的注册表替代这条分支链，详见 REPORT.md。
  *
@@ -38,7 +38,7 @@ public class Game
     /**
      * 创建游戏并初始化内部数据和解析器.
      *
-     * 构造顺序：先建迷宫（createRooms），再建解析器（Parser）。解析器构造时
+     * 构造顺序：先建迷宫（{@code createRooms}），再建解析器（{@link Parser}）。解析器构造时
      * 会同时创建命令词表并绑定标准输入。
      */
     public Game()
@@ -88,7 +88,7 @@ public class Game
      * 循环语义：每轮先由 {@link Parser#getCommand()} 读取并解析一条命令，再交给
      * {@code processCommand(Command)} 执行；只要它返回 false 就继续下一轮，
      * 返回 true（用户输入不带参数的 quit）时跳出循环并打印告别语。
-     * 主循环本身不解析输入、不判断命令合法性，这些都交给 Parser 与
+     * 主循环本身不解析输入、不判断命令合法性，这些都交给 {@link Parser} 与
      * {@link CommandWords}。
      */
     public void play()
@@ -190,10 +190,10 @@ public class Game
      * <ul>
      *   <li>没有第二词（如只输入 go）：打印 "Go where?"，房间不变；</li>
      *   <li>有第二词但该方向没有出口：打印 "There is no door!"，房间不变；</li>
-     *   <li>找到出口：把 currentRoom 指向相邻房间，并打印新房间的长描述。</li>
+     *   <li>找到出口：把 {@code currentRoom} 指向相邻房间，并打印新房间的长描述。</li>
      * </ul>
      *
-     * 方向词直接取自用户输入，未经大小写转换，因此必须与 setExit 时使用的
+     * 方向词直接取自用户输入，未经大小写转换，因此必须与 {@code setExit} 时使用的
      * 小写方向词完全一致。
      *
      * @param command 形如 "go east" 的命令，第二词是方向词

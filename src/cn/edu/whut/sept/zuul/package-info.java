@@ -18,8 +18,7 @@
  * 新增命令必须修改 Game；命令词表与分派分支需要人工同步。改进方向见项目根目录
  * 的 REPORT.md。
  *
- * @author Michael Kölling and David J. Barnes
- * @author heeefiad（Javadoc 标注；原始实现见上）
+ * @author heeefiad
  * @version 1.0
  */
 package cn.edu.whut.sept.zuul;
