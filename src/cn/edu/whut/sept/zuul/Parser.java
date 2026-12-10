@@ -1,5 +1,6 @@
 package cn.edu.whut.sept.zuul;
 
+import java.util.Objects;
 import java.util.Scanner;
 
 /**
@@ -42,13 +43,15 @@ public class Parser
      * 创建解析器：保存命令注册表，并绑定标准输入。
      *
      * 构造完成后即持有 {@link System#in}，因此一个 Parser 实例对应一个输入流，
-     * 生命周期与 {@link Game} 相同。
+     * 生命周期与 {@link Game} 相同。构造器会立即校验注册表，为 null 时抛出
+     * {@link NullPointerException}。
      *
-     * @param commands 命令注册表，不能为 null；应与 {@link GameContext} 使用同一份
+     * @param commands 命令注册表，应与 {@link GameContext} 使用同一份；
+     *                 为 null 时抛出 NullPointerException
      */
     public Parser(CommandWords commands)
     {
-        this.commands = commands;
+        this.commands = Objects.requireNonNull(commands, "commands 不能为 null");
         reader = new Scanner(System.in);
     }
 

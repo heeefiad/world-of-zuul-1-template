@@ -2,6 +2,7 @@ package cn.edu.whut.sept.zuul;
 
 import java.io.PrintStream;
 import java.util.Collection;
+import java.util.Objects;
 
 /**
  * 游戏上下文：命令与主循环共享的可变状态，以及统一的输出通道。
@@ -40,15 +41,19 @@ public final class GameContext
     /**
      * 创建游戏上下文。
      *
-     * @param startRoom 游戏起点房间，不能为 null
-     * @param out 面向玩家的输出通道，不能为 null
-     * @param commands 命令词表，不能为 null；应与 {@link Parser} 使用同一份
+     * 三个参数都会在构造时立即校验：任一为 null 都抛出
+     * {@link NullPointerException}，避免构造出一个之后才在别处崩溃的上下文。
+     *
+     * @param startRoom 游戏起点房间；为 null 时抛出 NullPointerException
+     * @param out 面向玩家的输出通道；为 null 时抛出 NullPointerException
+     * @param commands 命令词表，应与 {@link Parser} 使用同一份；
+     *                 为 null 时抛出 NullPointerException
      */
     public GameContext(Room startRoom, PrintStream out, CommandWords commands)
     {
-        this.currentRoom = startRoom;
-        this.out = out;
-        this.commands = commands;
+        this.currentRoom = Objects.requireNonNull(startRoom, "startRoom 不能为 null");
+        this.out = Objects.requireNonNull(out, "out 不能为 null");
+        this.commands = Objects.requireNonNull(commands, "commands 不能为 null");
     }
 
     /**
@@ -64,11 +69,11 @@ public final class GameContext
     /**
      * 更新玩家当前所在的房间。
      *
-     * @param room 玩家进入的房间，不能为 null
+     * @param room 玩家进入的房间；为 null 时抛出 NullPointerException
      */
     public void setCurrentRoom(Room room)
     {
-        this.currentRoom = room;
+        this.currentRoom = Objects.requireNonNull(room, "room 不能为 null");
     }
 
     /**
