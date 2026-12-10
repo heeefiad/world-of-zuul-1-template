@@ -97,7 +97,7 @@ public class Room
      *
      * @param direction 方向词，如 "east"
      * @return 该方向通向的房间；没有这个出口时返回 null，
-     *         调用方（{@code Game.goRoom()}）据此给出“没有门”的提示
+     *         调用方（{@link GoCommand}）据此给出“没有门”的提示
      */
     public Room getExit(String direction)
     {

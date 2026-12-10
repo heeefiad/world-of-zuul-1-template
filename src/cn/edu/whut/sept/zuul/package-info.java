@@ -7,16 +7,19 @@
  * 本包各类的职责：
  * <ul>
  *   <li>{@link Main}：程序入口，只负责创建并启动游戏；</li>
- *   <li>{@link Game}：装配迷宫、驱动主循环、分派命令并保存当前房间；</li>
+ *   <li>{@link Game}：装配迷宫与命令体系、驱动主循环；</li>
+ *   <li>{@link GameContext}：当前房间、输出通道、命令词表与结束标志；</li>
  *   <li>{@link Parser}：把一行输入转换成 {@link Command}；</li>
- *   <li>{@link Command}：命令值对象，只装命令词与第二词；</li>
- *   <li>{@link CommandWords}：合法命令词白名单；</li>
+ *   <li>{@link Command}：可执行命令的抽象基类；</li>
+ *   <li>{@link GoCommand}、{@link HelpCommand}、{@link QuitCommand}、
+ *       {@link UnknownCommand}：各命令的具体行为；</li>
+ *   <li>{@link CommandWords}：命令词到命令对象的注册表；</li>
  *   <li>{@link Room}：房间的描述与出口表。</li>
  * </ul>
  *
- * 已知设计缺陷：命令分派由 {@code Game.processCommand()} 中的 if-else 链完成，
- * 新增命令必须修改 Game；命令词表与分派分支需要人工同步。改进方向见项目根目录
- * 的 REPORT.md。
+ * 命令处理已由 {@link Command} 子类承担，命令词到命令对象的映射由
+ * {@link CommandWords} 注册表维护；新增命令只需新增子类并在注册表登记，
+ * 无需修改 {@link Game}。示例代码的结构分析与改进说明见项目根目录的 REPORT.md。
  *
  * @author heeefiad
  * @version 1.0

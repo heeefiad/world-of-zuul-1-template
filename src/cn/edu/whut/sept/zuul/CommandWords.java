@@ -1,71 +1,74 @@
 package cn.edu.whut.sept.zuul;
 
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Function;
+
 /**
- * 合法命令词的白名单。
+ * 合法命令词与命令对象的注册表（工厂）。
  *
- * 本类是“游戏认识哪些动词”的唯一登记处：{@link Parser} 用它校验每条输入的
- * 首词，help 命令通过 {@link Parser#showCommands()} 用它打印命令列表。
+ * 取代原来的 {@code static String[]} 白名单：键是用户输入的命令词，值是
+ * “用第二词构造命令对象”的工厂。{@link Parser} 不再判断合法性，只负责查表；
+ * 查不到时返回 {@link UnknownCommand}，由它输出“无法识别”。
  *
- * 白名单只决定“词是否合法”，不决定“词做什么”。新增一条命令时，除了在
- * {@link #validCommands} 中登记命令词，还必须在 {@code Game.processCommand()}
- * 中补上对应分支；两处漏改会分别造成“无法识别”和“静默无反应”。这份“词表在
- * 这里、行为在那里”的双重约定，是本工程最主要的设计缺陷。
+ * 注册顺序即 help 的展示顺序（go、quit、help），因此这里必须使用
+ * {@link LinkedHashMap}，不能换成 {@link java.util.HashMap}。
+ *
+ * 扩展点：当前工厂类型为 {@code Function<String, Command>}，只支持一个参数词。
+ * 将来实现 take/drop/eat 这类多词命令时，应把类型改为
+ * {@code Function<List<String>, Command>}，并让 {@link Parser#getCommand()}
+ * 收集全部词；届时只需改动本类与 Parser，各命令的
+ * {@link Command#execute(GameContext)} 签名保持不变。
  *
  * @author Michael Kölling and David J. Barnes
- * @author heeefiad（Javadoc 标注；原始实现见上）
+ * @author heeefiad（由白名单重构为命令工厂注册表）
  * @version 1.0
  */
 public class CommandWords
 {
-    /**
-     * 合法命令词表。
-     *
-     * 顺序即 help 的展示顺序；数组为 {@code static final}，所有实例共享同一份
-     * 词表。加词即“让解析器接受该命令”，但真正执行仍需 Game 中的分支。
-     */
-    private static final String[] validCommands = {
-            "go", "quit", "help"
-    };
+    /** 命令词 → 命令工厂；插入顺序决定 help 的展示顺序。 */
+    private final Map<String, Function<String, Command>> registry = new LinkedHashMap<>();
 
     /**
-     * 创建命令词表。
+     * 创建注册表并登记全部合法命令。
      *
-     * 词表是静态常量，本对象不保存额外状态；保留构造函数是为了将来支持从
-     * 配置文件或构造参数注入不同的词表。
+     * 新增命令时只需在此登记一行：命令词与对应命令类的构造器引用。
      */
     public CommandWords()
     {
-        // 当前无需初始化实例状态。
+        registry.put("go", GoCommand::new);
+        registry.put("quit", QuitCommand::new);
+        registry.put("help", HelpCommand::new);
     }
 
     /**
-     * 判断一个词是否为合法命令词。
+     * 按命令词查表构造命令。
      *
-     * 逐项比较，区分大小写；比较时以数组元素为调用者，因此参数为 null 时
-     * 返回 false 而不会抛出 NullPointerException。
+     * 首词为 null（空行）或未注册时返回 {@link UnknownCommand}，因此调用方
+     * 无需再判断合法性，也不会拿到 null。
      *
-     * @param aString 待校验的词，取自用户输入的首词，可能为 null
-     * @return 该词在白名单中时返回 true，否则返回 false
+     * @param word 命令词（用户输入的首词），可能为 null
+     * @param secondWord 第二词（参数），可能为 null
+     * @return 对应的命令对象，永不为 null；无法识别时为 {@link UnknownCommand}
      */
-    public boolean isCommand(String aString)
+    public Command create(String word, String secondWord)
     {
-        for(int i = 0; i < validCommands.length; i++) {
-            if(validCommands[i].equals(aString))
-                return true;
+        Function<String, Command> factory = registry.get(word);
+        if (factory == null) {
+            return new UnknownCommand(secondWord);
         }
-        return false;
+        return factory.apply(secondWord);
     }
 
     /**
-     * 打印全部合法命令词，供 help 命令展示。
+     * 取全部合法命令词，按注册顺序返回。
      *
-     * 输出到标准输出，命令词之间以两个空格分隔，末尾换行。
+     * @return 只读的命令词集合，供 help 展示
      */
-    public void showAll()
+    public Collection<String> words()
     {
-        for(String command: validCommands) {
-            System.out.print(command + "  ");
-        }
-        System.out.println();
+        return Collections.unmodifiableCollection(registry.keySet());
     }
 }
