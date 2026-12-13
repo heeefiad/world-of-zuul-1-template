@@ -1,17 +1,23 @@
 package cn.edu.whut.sept.zuul;
 
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * 迷宫中的一个房间。
  *
- * 每个房间保存两样数据：一段文字描述，以及一张“出口表”——方向词（如 "east"）
- * 到相邻房间对象的映射。房间之间通过出口表互相引用，整体构成一张有向图；
- * 出口不要求对称，连通关系完全由 {@code Game.createRooms()} 中的连线决定。
+ * 每个房间保存三类数据：一段文字描述、一张“出口表”（方向词（如 "east"）到
+ * 相邻房间对象的映射），以及一份物品列表。房间之间通过出口表互相引用，整体
+ * 构成一张有向图；出口不要求对称，连通关系完全由 {@code Game.createRooms()}
+ * 中的连线决定。物品按加入顺序保存在 {@link ArrayList} 中，便于输出可预测、
+ * 测试稳定。
  *
- * 本类只负责房间自身的数据与出口查询：不保存玩家位置，不处理命令，也不知道
- * 自己在迷宫中的坐标。
+ * 本类只负责房间自身的数据：不保存玩家位置，不处理命令，也不知道自己在迷宫中
+ * 的坐标。
  *
  * @author Michael Kölling and David J. Barnes
  * @author heeefiad（Javadoc 标注；原始实现见上）
@@ -24,6 +30,9 @@ public class Room
 
     /** 出口表：方向词 → 相邻房间；表中没有的方向即“没有门”。 */
     private HashMap<String, Room> exits;
+
+    /** 房间内的物品，按加入顺序保存；look 命令遍历它。 */
+    private final List<Item> items = new ArrayList<>();
 
     /**
      * 创建一个没有出口的房间。
@@ -102,5 +111,29 @@ public class Room
     public Room getExit(String direction)
     {
         return exits.get(direction);
+    }
+
+    /**
+     * 向房间添加一件物品。
+     *
+     * 只追加、不查重：同一件物品可以被重复放入（当前游戏没有这个场景，但保持
+     * 行为简单）。物品列表的插入顺序就是 look 的展示顺序。
+     *
+     * @param item 待添加的物品；为 null 时抛出 NullPointerException
+     */
+    public void addItem(Item item)
+    {
+        items.add(Objects.requireNonNull(item, "item 不能为 null"));
+    }
+
+    /**
+     * 取房间内的全部物品，按加入顺序返回。
+     *
+     * @return 只读的物品列表；对返回值的修改尝试会抛出
+     *         UnsupportedOperationException
+     */
+    public List<Item> getItems()
+    {
+        return Collections.unmodifiableList(items);
     }
 }
