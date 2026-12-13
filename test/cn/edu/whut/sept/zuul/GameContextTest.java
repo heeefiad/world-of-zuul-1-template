@@ -61,5 +61,29 @@ class GameContextTest
 
         GameContext context = new GameContext(room, out, commands);
         assertThrows(NullPointerException.class, () -> context.setCurrentRoom(null));
+        assertThrows(NullPointerException.class, () -> context.moveTo(null));
+        assertFalse(context.stepBack(), "失败的 moveTo 不应压入历史");
+    }
+
+    @Test
+    void moveToRecordsHistoryAndStepBackRestores()
+    {
+        GameContext context = new GameContext(room, out, commands);
+        Room garden = new Room("garden");
+
+        context.moveTo(garden);
+        assertSame(garden, context.getCurrentRoom());
+
+        assertTrue(context.stepBack());
+        assertSame(room, context.getCurrentRoom());
+    }
+
+    @Test
+    void stepBackWithoutHistoryReturnsFalse()
+    {
+        GameContext context = new GameContext(room, out, commands);
+
+        assertFalse(context.stepBack());
+        assertSame(room, context.getCurrentRoom());
     }
 }
