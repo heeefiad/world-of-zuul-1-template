@@ -42,9 +42,9 @@ class HelpCommandTest
                 + "around at the university." + LS
                 + LS
                 + "Your command words are:" + LS
-                + "go  quit  help  " + LS;
+                + "go  quit  help  look  " + LS;
 
         assertEquals(expected, output());
-        assertTrue(output().endsWith("help  " + LS), "最后一个命令词后应有两个空格再换行");
+        assertTrue(output().endsWith("look  " + LS), "最后一个命令词后应有两个空格再换行");
     }
 }

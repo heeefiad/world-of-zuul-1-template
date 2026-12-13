@@ -38,7 +38,7 @@ class CommandWordsTest
     @Test
     void wordsReturnsRegisteredWordsInOrderAndIsReadOnly()
     {
-        assertEquals(List.of("go", "quit", "help"), List.copyOf(words.words()));
+        assertEquals(List.of("go", "quit", "help", "look"), List.copyOf(words.words()));
         assertThrows(UnsupportedOperationException.class, () -> words.words().add("look"));
     }
 }

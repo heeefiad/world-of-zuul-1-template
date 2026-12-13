@@ -2,7 +2,7 @@
  * World of Zuul 文本冒险游戏的核心包。
  *
  * 本包实现一个简单的文本冒险游戏：玩家在若干房间组成的迷宫中移动，
- * 用 help 查看可用命令，用 quit 退出。
+ * 用 help 查看可用命令，用 look 查看房间物品，用 quit 退出。
  *
  * 本包各类的职责：
  * <ul>
@@ -12,9 +12,10 @@
  *   <li>{@link Parser}：把一行输入转换成 {@link Command}；</li>
  *   <li>{@link Command}：可执行命令的抽象基类；</li>
  *   <li>{@link GoCommand}、{@link HelpCommand}、{@link QuitCommand}、
- *       {@link UnknownCommand}：各命令的具体行为；</li>
+ *       {@link UnknownCommand}、{@link LookCommand}：各命令的具体行为；</li>
  *   <li>{@link CommandWords}：命令词到命令对象的注册表；</li>
- *   <li>{@link Room}：房间的描述与出口表。</li>
+ *   <li>{@link Room}：房间的描述、出口表与物品列表；</li>
+ *   <li>{@link Item}：房间中可被查看（将来可被拾取）的物品。</li>
  * </ul>
  *
  * 命令处理已由 {@link Command} 子类承担，命令词到命令对象的映射由
