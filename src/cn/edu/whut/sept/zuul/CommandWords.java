@@ -13,8 +13,8 @@ import java.util.function.Function;
  * “用第二词构造命令对象”的工厂。{@link Parser} 不再判断合法性，只负责查表；
  * 查不到时返回 {@link UnknownCommand}，由它输出“无法识别”。
  *
- * 注册顺序即 help 的展示顺序（go、quit、help、look、back），因此这里必须使用
- * {@link LinkedHashMap}，不能换成 {@link java.util.HashMap}。
+ * 注册顺序即 help 的展示顺序（go、quit、help、look、back、take、drop、items），
+ * 因此这里必须使用 {@link LinkedHashMap}，不能换成 {@link java.util.HashMap}。
  *
  * 扩展点：当前工厂类型为 {@code Function<String, Command>}，只支持一个参数词。
  * 将来实现 take/drop/eat 这类多词命令时，应把类型改为
@@ -43,6 +43,9 @@ public class CommandWords
         registry.put("help", HelpCommand::new);
         registry.put("look", LookCommand::new);
         registry.put("back", BackCommand::new);
+        registry.put("take", TakeCommand::new);
+        registry.put("drop", DropCommand::new);
+        registry.put("items", ItemsCommand::new);
     }
 
     /**

@@ -86,6 +86,10 @@ public class Game
 
         office.setExit("west", lab);
 
+        // put some items in the rooms
+        lab.addItem(new Item("cookie", "a magic cookie", 1));
+        office.addItem(new Item("book", "a dusty book", 3));
+
         return outside;  // start game outside
     }
 

@@ -136,4 +136,34 @@ public class Room
     {
         return Collections.unmodifiableList(items);
     }
+
+    /**
+     * 按名称查找房间内的物品（不取出）。
+     *
+     * 只返回第一件同名物品。
+     *
+     * @param name 物品名，不能为 null
+     * @return 找到的物品；房间中没有时返回 null
+     */
+    public Item findItem(String name)
+    {
+        Objects.requireNonNull(name, "name 不能为 null");
+        for (Item item : items) {
+            if (item.getName().equals(name)) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 从房间移除一件物品。
+     *
+     * @param item 待移除的物品，不能为 null
+     * @return 移除成功返回 true；房间中不存在该物品时返回 false
+     */
+    public boolean removeItem(Item item)
+    {
+        return items.remove(Objects.requireNonNull(item, "item 不能为 null"));
+    }
 }
