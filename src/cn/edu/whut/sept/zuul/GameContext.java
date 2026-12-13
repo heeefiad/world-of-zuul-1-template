@@ -9,16 +9,16 @@ import java.util.Objects;
 /**
  * 游戏上下文：命令与主循环共享的可变状态，以及统一的输出通道。
  *
- * 把“当前房间、输出流、结束标志、命令词表”集中到本类，使 {@link Game} 只负责
- * 装配与主循环；命令对象只需依赖本类，而不必依赖 {@link Game} 的具体实现，
- * 因此可以脱离游戏主循环单独构造与测试（例如传入基于
- * {@link java.io.ByteArrayOutputStream} 的 {@link PrintStream} 来捕获输出）。
+ * 玩家（{@link Player}）持有当前房间与背包；本类把玩家、输出流、命令词表、
+ * 结束标志与房间移动历史集中在一起，使 {@link Game} 只负责装配与主循环，
+ * 命令对象只依赖本类即可执行与测试。
  *
  * 使用约定：
  * <ul>
  *   <li>移动用 {@link #moveTo(Room)}（会记录历史），回退用 {@link #stepBack()}；</li>
  *   <li>{@link #setCurrentRoom(Room)} 是包级方法，只负责“不记历史”的状态切换，
  *       供 {@code moveTo}/{@code stepBack} 及将来的传送类移动使用；</li>
+ *   <li>玩家与背包通过 {@link #getPlayer()} 访问；</li>
  *   <li>所有面向玩家的输出都经 {@link #print(String)} / {@link #println(String)}，
  *       不得直接写 {@code System.out}；</li>
  *   <li>结束游戏用 {@link #finish()}，主循环通过 {@link #isFinished()} 判断；</li>
@@ -26,7 +26,7 @@ import java.util.Objects;
  * </ul>
  *
  * @author heeefiad
- * @version 1.0
+ * @version 1.1
  */
 public final class GameContext
 {
@@ -36,8 +36,8 @@ public final class GameContext
     /** 命令词表；与 {@link Parser} 共享同一份，保证 help 展示与实际识别一致。 */
     private final CommandWords commands;
 
-    /** 玩家当前所在的房间。 */
-    private Room currentRoom;
+    /** 玩家对象：持有当前房间与背包。 */
+    private final Player player;
 
     /** 房间移动历史，栈顶是上一个房间；由 {@link #moveTo(Room)} 压栈、{@link #stepBack()} 弹栈。 */
     private final Deque<Room> history = new ArrayDeque<>();
@@ -46,7 +46,7 @@ public final class GameContext
     private boolean finished;
 
     /**
-     * 创建游戏上下文。
+     * 用起点房间创建上下文，并创建默认玩家（姓名 "player"、默认负重上限）。
      *
      * 三个参数都会在构造时立即校验：任一为 null 都抛出
      * {@link NullPointerException}，避免构造出一个之后才在别处崩溃的上下文。
@@ -58,9 +58,31 @@ public final class GameContext
      */
     public GameContext(Room startRoom, PrintStream out, CommandWords commands)
     {
-        this.currentRoom = Objects.requireNonNull(startRoom, "startRoom 不能为 null");
+        this(new Player("player", startRoom, Player.DEFAULT_MAX_WEIGHT), out, commands);
+    }
+
+    /**
+     * 用现成玩家创建上下文（便于测试自定义负重上限的玩家）。
+     *
+     * @param player 玩家对象；为 null 时抛出 NullPointerException
+     * @param out 面向玩家的输出通道；为 null 时抛出 NullPointerException
+     * @param commands 命令词表；为 null 时抛出 NullPointerException
+     */
+    public GameContext(Player player, PrintStream out, CommandWords commands)
+    {
+        this.player = Objects.requireNonNull(player, "player 不能为 null");
         this.out = Objects.requireNonNull(out, "out 不能为 null");
         this.commands = Objects.requireNonNull(commands, "commands 不能为 null");
+    }
+
+    /**
+     * 取玩家对象（含背包与负重上限）。
+     *
+     * @return 玩家，永不为 null
+     */
+    public Player getPlayer()
+    {
+        return player;
     }
 
     /**
@@ -70,7 +92,20 @@ public final class GameContext
      */
     public Room getCurrentRoom()
     {
-        return currentRoom;
+        return player.getCurrentRoom();
+    }
+
+    /**
+     * 直接设置当前房间，不记录历史。
+     *
+     * 包级可见：仅供 {@link #moveTo(Room)}、{@link #stepBack()} 与本包内需要
+     * “无历史移动”的场景使用；普通移动请调用 {@link #moveTo(Room)}。
+     *
+     * @param room 目标房间；为 null 时抛出 NullPointerException
+     */
+    void setCurrentRoom(Room room)
+    {
+        player.setCurrentRoom(room);
     }
 
     /**
@@ -84,8 +119,8 @@ public final class GameContext
     public void moveTo(Room room)
     {
         Room next = Objects.requireNonNull(room, "room 不能为 null");
-        history.push(currentRoom);
-        setCurrentRoom(next);
+        history.push(player.getCurrentRoom());
+        player.setCurrentRoom(next);
     }
 
     /**
@@ -100,21 +135,8 @@ public final class GameContext
         if (history.isEmpty()) {
             return false;
         }
-        setCurrentRoom(history.pop());
+        player.setCurrentRoom(history.pop());
         return true;
-    }
-
-    /**
-     * 直接设置当前房间，不记录历史。
-     *
-     * 包级可见：仅供 {@link #moveTo(Room)}、{@link #stepBack()} 与本包内需要
-     * “无历史移动”的场景使用；普通移动请调用 {@link #moveTo(Room)}。
-     *
-     * @param room 目标房间；为 null 时抛出 NullPointerException
-     */
-    void setCurrentRoom(Room room)
-    {
-        this.currentRoom = Objects.requireNonNull(room, "room 不能为 null");
     }
 
     /**

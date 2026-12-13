@@ -55,7 +55,7 @@ class GameContextTest
     @Test
     void constructorAndSetterRejectNulls()
     {
-        assertThrows(NullPointerException.class, () -> new GameContext(null, out, commands));
+        assertThrows(NullPointerException.class, () -> new GameContext((Room) null, out, commands));
         assertThrows(NullPointerException.class, () -> new GameContext(room, null, commands));
         assertThrows(NullPointerException.class, () -> new GameContext(room, out, null));
 
