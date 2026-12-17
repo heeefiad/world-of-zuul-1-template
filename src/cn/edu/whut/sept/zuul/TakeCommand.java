@@ -11,7 +11,8 @@ package cn.edu.whut.sept.zuul;
  *   <li>成功：物品从房间移到背包，打印 "You take the &lt;name&gt;."。</li>
  * </ul>
  *
- * 超限判断发生在移除之前，因此失败时房间物品的顺序不会改变。
+ * 是否超重由 {@link Player#take(Item)} 一次判定：成功才从房间移除，失败时
+ * 物品留在原处、顺序不变。
  *
  * @author heeefiad
  * @version 1.0
@@ -50,13 +51,13 @@ public final class TakeCommand extends Command
             return;
         }
 
-        if (!context.getPlayer().canCarry(item)) {
+        // 单一判断源：能否入包只由 Player.take 决定，成功后才从房间移除。
+        if (!context.getPlayer().take(item)) {
             context.println("You cannot carry that much.");
             return;
         }
 
         room.removeItem(item);
-        context.getPlayer().take(item);
         context.println("You take the " + name + ".");
     }
 }

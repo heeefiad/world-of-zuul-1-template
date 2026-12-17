@@ -8,11 +8,12 @@ import java.util.List;
  * 输出固定为两行：
  * <pre>
  * Items here: cookie (1), book (3); total 4
- * You carry: pen (1); total 1
+ * You carry: pen (1); total 1 / 10
  * </pre>
  *
- * 某一侧为空时显示 {@code none} 与 {@code total 0}。与 look 的分工：look 是
- * “看一眼房间”，items 是“清点房间与背包的总量”。
+ * 背包行在总重后附上负重上限（{@code total 已用 / 上限}）。某一侧为空时显示
+ * {@code none} 与 {@code total 0}（背包仍显示 {@code / 上限}）。与 look 的分工：
+ * look 是“看一眼房间”，items 是“清点房间与背包的总量”。
  *
  * @author heeefiad
  * @version 1.0
@@ -41,7 +42,8 @@ public final class ItemsCommand extends Command
         List<Item> carried = context.getPlayer().getItems();
 
         context.println("Items here: " + describe(here) + "; total " + totalWeight(here));
-        context.println("You carry: " + describe(carried) + "; total " + totalWeight(carried));
+        context.println("You carry: " + describe(carried) + "; total " + totalWeight(carried)
+                + " / " + context.getPlayer().getMaxWeight());
     }
 
     /**

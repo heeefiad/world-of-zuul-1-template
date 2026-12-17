@@ -39,7 +39,7 @@ class ItemsCommandTest
         new ItemsCommand(null).execute(new GameContext(hall, out, new CommandWords()));
 
         assertEquals("Items here: none; total 0" + LS
-                + "You carry: none; total 0" + LS, output());
+                + "You carry: none; total 0 / 10" + LS, output());
     }
 
     @Test
@@ -54,6 +54,19 @@ class ItemsCommandTest
         new ItemsCommand(null).execute(context);
 
         assertEquals("Items here: cookie (1), book (3); total 4" + LS
-                + "You carry: pen (1); total 1" + LS, output());
+                + "You carry: pen (1); total 1 / 10" + LS, output());
+    }
+
+    @Test
+    void itemsShowsCustomWeightLimit()
+    {
+        Player player = new Player("tester", hall, 5);
+        player.take(new Item("pen", "a pen", 2));
+        GameContext context = new GameContext(player, out, new CommandWords());
+
+        new ItemsCommand(null).execute(context);
+
+        assertEquals("Items here: none; total 0" + LS
+                + "You carry: pen (2); total 2 / 5" + LS, output());
     }
 }

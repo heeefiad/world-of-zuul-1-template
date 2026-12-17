@@ -1,6 +1,6 @@
 # 任务一报告：World of Zuul 代码结构分析与命令体系重构
 
-> 工程：`world-of-zuul-1-template`（`cn.edu.whut.sept.zuul`，18 个类；命令对象化完成时 11 个，Day 1–2 新增 `Item`、`LookCommand`、`BackCommand`、`Player`、`TakeCommand`、`DropCommand`、`ItemsCommand`。另含 `package-info.java` 与 13 个测试类、40 个用例）
+> 工程：`world-of-zuul-1-template`（`cn.edu.whut.sept.zuul`，18 个类；命令对象化完成时 11 个，Day 1–2 新增 `Item`、`LookCommand`、`BackCommand`、`Player`、`TakeCommand`、`DropCommand`、`ItemsCommand`。另含 `package-info.java` 与 13 个测试类、41 个用例）
 > 源码规模：原始模板 341 行；完成 Javadoc 标注、命令对象化与三轮功能增量后约 1500 行（含注释与空行，按 UTF-8 统计）
 > 内容：重构前基线、重构后的命令体系、重构过程、look/back 增量、Player 与背包、测试与验证
 > 结论：重构前，命令分派是 `Game.processCommand()` 里的 if-else 硬编码，新增命令必须修改 `Game`，违反开闭原则。该缺陷已在提交 `e25498c` 中以命令模式改造：抽象 `Command` + 工厂注册表 + `GameContext`，并用 golden 输出逐字节验证行为不变。
@@ -288,7 +288,7 @@ Day 1 加 `look` 的实际改动：
 | `Game` 中的命令分派 | `processCommand` if-else 链 + `goRoom`/`quit`/`printHelp` | 无（只剩装配、循环、欢迎语） |
 | 命令实现位置 | `Game` 的 3 个私有方法 | 9 个命令类，各自独立 |
 | 背包与负重 | 无 | `Player` 持有背包与上限，`take` 超重时拒绝 |
-| 测试数量 | 0 | 40 |
+| 测试数量 | 0 | 41 |
 
 ---
 
@@ -355,23 +355,29 @@ Items here: cookie (1), book (3)
 | `drop` | 背包没有该物品 | `You don't have <name>.` |
 | `drop` | 成功 | `You drop the <name>.` |
 
-`items` 固定输出两行，分别给出房间与背包的物品及总重：
+`items` 固定输出两行，分别给出房间与背包的物品及总重；背包行在总重后附上负重上限：
 
 ```text
 Items here: cookie (1), book (3); total 4
-You carry: pen (1); total 1
+You carry: pen (1); total 1 / 10
 ```
 
-某一侧为空时显示 `none; total 0`。为了能在真实游戏里演示，`Game.createRooms()` 给
-lab 放了一块 `cookie`（重 1）、给 office 放了一本 `book`（重 3）；起点房间保持为空，
+某一侧为空时显示 `none; total 0`（背包行仍显示 `/ 上限`）。`take` 的入包判定只调用
+`Player.take(item)`：它返回 true 后才从房间移除物品，因此“能否放下”只有一个判断源，
+超重时房间物品原样保留。为了能在真实游戏里演示，`Game.createRooms()` 给
+lab 放了一块 `cookie`（重 1）、给 office 放了一本 `book`（重 10）；起点房间保持为空，
 因此既有 golden 基线不受影响。`help` 词表随之变为
 `go  quit  help  look  back  take  drop  items  `。
+
+`book` 取 10 而不是 3，是为了让默认上限 10 在真实游戏里可以被触发：先捡起 `cookie`（已用 1）
+再捡 `book` 时总重 11 超过上限，打印一次超重提示且 `book` 留在 office。超重路径同时由
+`PlayerTest` 与 `TakeCommandTest` 用自定义上限 2 覆盖（见 8.1）。
 
 ---
 
 ## 八、测试与验证
 
-### 8.1 测试清单（13 个测试类、40 个用例）
+### 8.1 测试清单（13 个测试类、41 个用例）
 
 | 测试类 | 用例数 | 覆盖点 |
 |--------|--------|--------|
@@ -387,14 +393,14 @@ lab 放了一块 `cookie`（重 1）、给 office 放了一本 `book`（重 3）
 | `PlayerTest` | 5 | 初始状态、负重累加、超限拒绝、`drop` 取出、取不存在的物品 |
 | `TakeCommandTest` | 4 | 缺参数、物品不存在、成功、超重保留原处 |
 | `DropCommandTest` | 3 | 缺参数、未携带、成功放回 |
-| `ItemsCommandTest` | 2 | 空状态、带物品的总览与总重 |
+| `ItemsCommandTest` | 3 | 空状态、带物品的总览与总重、自定义负重上限 |
 
 断言都是行为级：输出逐字节比较（`System.lineSeparator()` 兼容平台）、状态用 `assertSame`/`assertTrue`、异常用 `assertThrows`。`Parser` 未纳入单测：它绑定 `System.in`、提示符直接写标准输出，属后续可改进点。
 
 ### 8.2 测试输出
 
 ```text
-[INFO] Tests run: 40, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 41, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
 ```
 
@@ -403,6 +409,12 @@ lab 放了一块 `cookie`（重 1）、给 office 放了一本 `book`（重 3）
 - 重构前后：`fc /b` 无差异，哈希一致；
 - 加入 `look` 后：差异仅限 `look` 输出与 `help` 词表，`out/golden-look.txt` 作为功能基线；
 - 加入 `back/take/drop/items` 后：`help` 词表再次合法变化（8 个命令），起点房间仍为空，`look` 输出不变；新基线 `out/golden-day2.txt`。
+
+### 8.4 持续集成
+
+`.github/workflows/build.yml` 在 push 或 PR 到 `master` 时使用 Temurin 17 运行
+`mvn -B test`。原有的 `linter.yml` 因 `branches-ignore: [master]` 不会在 master 上
+触发，新工作流补上了真正的构建与测试验证。
 
 ---
 

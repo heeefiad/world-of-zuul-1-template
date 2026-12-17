@@ -88,7 +88,7 @@ public class Game
 
         // put some items in the rooms
         lab.addItem(new Item("cookie", "a magic cookie", 1));
-        office.addItem(new Item("book", "a dusty book", 3));
+        office.addItem(new Item("book", "a heavy dusty book", 10));
 
         return outside;  // start game outside
     }
