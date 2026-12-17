@@ -85,4 +85,19 @@ class TakeCommandTest
         assertSame(book, hall.getItems().get(0));
         assertTrue(context.getPlayer().getItems().isEmpty());
     }
+
+    @Test
+    void takeUnpickableItemKeepsItInRoom()
+    {
+        Item plant = new Item("plant", "a potted plant", 5, false);
+        hall.addItem(plant);
+        GameContext context = context();
+
+        new TakeCommand("plant").execute(context);
+
+        assertEquals("You cannot pick that up." + LS, output());
+        assertEquals(1, hall.getItems().size());
+        assertSame(plant, hall.getItems().get(0));
+        assertTrue(context.getPlayer().getItems().isEmpty());
+    }
 }

@@ -67,4 +67,19 @@ class GoCommandTest
         assertSame(garden, context.getCurrentRoom());
         assertEquals(garden.getLongDescription() + LS, output());
     }
+
+    @Test
+    void goToRoomWithItemsPrintsItemLine()
+    {
+        Room hall = context.getCurrentRoom();
+        Room garden = new Room("garden");
+        garden.addItem(new Item("cookie", "a cookie", 1));
+        hall.setExit("east", garden);
+
+        new GoCommand("east").execute(context);
+
+        assertSame(garden, context.getCurrentRoom());
+        assertEquals(garden.getLongDescription() + LS
+                + "Items here: cookie (1)" + LS, output());
+    }
 }

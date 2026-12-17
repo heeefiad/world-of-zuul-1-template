@@ -67,6 +67,20 @@ class BackCommandTest
     }
 
     @Test
+    void backToRoomWithItemsPrintsItemLine()
+    {
+        outside.addItem(new Item("cookie", "a cookie", 1));
+        new GoCommand("east").execute(context);
+        buffer.reset();
+
+        new BackCommand(null).execute(context);
+
+        assertSame(outside, context.getCurrentRoom());
+        assertEquals(outside.getLongDescription() + LS
+                + "Items here: cookie (1)" + LS, output());
+    }
+
+    @Test
     void backWalksBackMultipleRoomsUntilStart()
     {
         new GoCommand("east").execute(context);

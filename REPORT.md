@@ -1,43 +1,150 @@
-# 任务一报告：World of Zuul 代码结构分析与命令体系重构
+# 软件工程实践一报告：World of Zuul 的结构分析与功能扩充
 
-> 工程：`world-of-zuul-1-template`（`cn.edu.whut.sept.zuul`，18 个类；命令对象化完成时 11 个，Day 1–2 新增 `Item`、`LookCommand`、`BackCommand`、`Player`、`TakeCommand`、`DropCommand`、`ItemsCommand`。另含 `package-info.java` 与 13 个测试类、41 个用例）
-> 源码规模：原始模板 341 行；完成 Javadoc 标注、命令对象化与三轮功能增量后约 1500 行（含注释与空行，按 UTF-8 统计）
-> 内容：重构前基线、重构后的命令体系、重构过程、look/back 增量、Player 与背包、测试与验证
-> 结论：重构前，命令分派是 `Game.processCommand()` 里的 if-else 硬编码，新增命令必须修改 `Game`，违反开闭原则。该缺陷已在提交 `e25498c` 中以命令模式改造：抽象 `Command` + 工厂注册表 + `GameContext`，并用 golden 输出逐字节验证行为不变。
-> 功能扩充：README 要求的 3 项已完成——`look` 查看房间物品、`back` 逐层回退、`Player` + `take/drop/items` 的背包与负重。
+本工程基于 World of Zuul 模板，完成的工作包括代码注释、命令体系重构、功能扩充与单元测试。原始模板含 6 个类、341 行源码；当前含 19 个类（连同 `package-info.java` 共 20 个源码文件）、1747 行源码。14 个测试类、49 个测试用例全部通过。功能上完成了 `look`、`back`、`Player` 与 `take/drop/items`、`eat`，并补齐了教材练习 7-20、7.12.2、7-34 的要求。
 
-阅读顺序按重构后的调用链走：`Main → Game → Parser → CommandWords → Command → GameContext → Room`。重构前的结构见附录 A。
+## 一、原始代码分析（重构前基线）
 
----
+### 1.1 类与职责
 
-## 一、类清单与职责（重构后）
+| 类 | 职责 |
+|----|------|
+| `Main` | 程序入口，创建 `Game` 并调用 `play()` |
+| `Game` | 创建房间与解析器，运行主循环，用 if-else 分派命令，保存当前房间 |
+| `Parser` | 读取一行输入，切出前两个词，经 `CommandWords` 校验后创建 `Command` |
+| `CommandWords` | 保存合法命令词数组，提供合法性判断与词表打印 |
+| `Command` | 只保存命令词和第二词的值对象 |
+| `Room` | 保存描述与出口表，提供出口查询和长描述 |
 
-| # | 类 | 职责（一句话） | 关键成员 / 方法 | 依赖 |
-|---|----|----------------|-----------------|------|
-| 1 | `Main` | 程序入口，只做两件事：注入输出流创建 `Game`、调用 `play()` | `main(String[])` | `Game` |
-| 2 | `Game` | 装配房间迷宫、命令注册表、上下文与解析器，驱动主循环 | `parser`、`context`；`play()`、`createRooms()`、`printWelcome()` | `Parser`、`GameContext`、`CommandWords`、`Item` |
-| 3 | `GameContext` | 命令与循环共享的状态：玩家、输出通道、命令词表、结束标志、移动历史 | `player`、`history`、`out`、`commands`、`finished`；`moveTo()`、`stepBack()`、`getPlayer()`、`getCurrentRoom()`、`finish()` | `Player`、`CommandWords` |
-| 4 | `Parser` | 读一行、切前两个词、交注册表查表构造命令 | `commands`、`reader`；`getCommand()` | `CommandWords`、`Command` |
-| 5 | `Command` | 可执行命令的抽象基类，只携带第二词，声明 `execute(GameContext)` | `secondWord`；`getSecondWord()`、`hasSecondWord()`（protected）、`execute()`（abstract） | `GameContext` |
-| 6 | `GoCommand` | `go` 命令：按方向移动并记录历史；缺参数、无出口、成功三种结局 | `execute()` | `GameContext`、`Room` |
-| 7 | `HelpCommand` | `help` 命令：打印帮助与命令词表（每词后两个空格） | `execute()` | `GameContext`、`CommandWords` |
-| 8 | `QuitCommand` | `quit` 命令：无参数时结束游戏，带参数时只提示 | `execute()` | `GameContext` |
-| 9 | `UnknownCommand` | 未注册命令的统一提示，取代旧的 `null` 哨兵 | `execute()` | `GameContext` |
-| 10 | `LookCommand` | `look` 命令：打印房间描述、出口与物品清单 | `execute()` | `GameContext`、`Room`、`Item` |
-| 11 | `BackCommand` | `back` 命令：沿历史逐层回退，栈空时提示已在起点 | `execute()` | `GameContext` |
-| 12 | `TakeCommand` | `take` 命令：把房间物品放入背包，超重时拒绝并保留原处 | `execute()` | `GameContext`、`Room`、`Item`、`Player` |
-| 13 | `DropCommand` | `drop` 命令：把背包物品放回当前房间 | `execute()` | `GameContext`、`Item`、`Player` |
-| 14 | `ItemsCommand` | `items` 命令：汇总房间与背包物品及各自总重量 | `execute()` | `GameContext`、`Item` |
-| 15 | `CommandWords` | 命令词 → 命令工厂的注册表，插入顺序决定 help 顺序 | `registry`；`create()`、`words()` | `Command` 及其子类 |
-| 16 | `Room` | 房间：描述 + 出口表 + 物品列表，负责描述、出口查询与物品增删查 | `description`、`exits`、`items`；`setExit()`、`getExit()`、`addItem()`、`getItems()`、`findItem()`、`removeItem()` | `Room`（自关联）、`Item` |
-| 17 | `Item` | 物品：单词名称、一句话描述、正整数重量，不可变 | `name`、`description`、`weight`；三个 getter | 无 |
-| 18 | `Player` | 玩家：姓名、当前房间、随身物品与负重上限 | `name`、`currentRoom`、`items`、`maxWeight`；`canCarry()`、`take()`、`drop()`、`getTotalWeight()` | `Room`、`Item` |
+### 1.2 类图
 
-一句话概括：`Main` 只负责启动；`Game` 只负责装配与循环；`GameContext` 集中状态、输出与历史；`Parser` 把文本变成命令，`CommandWords` 把命令词变成命令对象，`Command` 子类各自执行；`Player` 持有房间与背包，`Room`、`Item` 是纯数据。
+```mermaid
+classDiagram
+    class Main
+    class Game {
+        -Room currentRoom
+        -Parser parser
+        +play()
+        -processCommand(Command) boolean
+        -goRoom(Command)
+    }
+    class Parser {
+        -CommandWords commands
+        -Scanner reader
+        +getCommand() Command
+        +showCommands()
+    }
+    class Command {
+        -String commandWord
+        -String secondWord
+        +isUnknown() boolean
+        +hasSecondWord() boolean
+    }
+    class CommandWords {
+        -String[] validCommands$
+        +isCommand(String) boolean
+        +showAll()
+    }
+    class Room {
+        -String description
+        -HashMap exits
+        +setExit(String, Room)
+        +getExit(String) Room
+        +getLongDescription() String
+    }
 
----
+    Main ..> Game
+    Game *-- Parser
+    Game --> Room : currentRoom
+    Game ..> Command
+    Parser *-- CommandWords
+    Parser ..> Command
+    Room --> Room : exits
+```
 
-## 二、类间关系（重构后）
+### 1.3 一条 `go east` 的执行过程
+
+`Main.main` 创建 `Game`。`Game` 构造器调用 `createRooms()` 创建 5 个 `Room` 并设置出口，`currentRoom` 指向 `outside`；随后创建 `Parser`，`Parser` 构造时创建 `CommandWords` 并绑定 `System.in`。
+
+`Game.play()` 打印欢迎信息后进入循环，调用 `Parser.getCommand()`。该方法打印提示符并读取整行 `go east`，用临时 `Scanner` 切出 `go` 和 `east`，经 `CommandWords.isCommand("go")` 校验为合法命令后，返回 `new Command("go", "east")`。
+
+`Game.processCommand` 先用 `isUnknown()` 确认命令词非空，再将首词与 `"go"` 比较，命中后调用 `goRoom`。`goRoom` 取出第二词 `east`，通过 `currentRoom.getExit("east")` 在 `exits` 哈希表中查到 `theater`，把 `currentRoom` 指向 `theater`，并打印新房间的长描述。主循环随后等待下一条命令。
+
+### 1.4 Parser 与 CommandWords 分开的原因
+
+`Parser` 负责输入层：从哪里读、如何切词、如何构造 `Command`。`CommandWords` 负责词表：哪些命令词合法，以及向 `help` 提供命令列表。二者变化原因不同，输入方式变化只影响 `Parser`，命令词增删只影响 `CommandWords`。
+
+分开后 `CommandWords` 不依赖标准输入，可以直接进行单元测试；`Parser` 的构造器绑定 `System.in`，单独测试不方便。若合并为一个类，输入读取、切词、词表与帮助文本会集中在同一类中，更换输入方式时还要迁移词表。
+
+原始拆分并不彻底。`CommandWords` 由 `Parser` 私有持有，`Game` 只能通过 `parser.showCommands()` 间接使用；合法命令词记录在 `CommandWords`，各命令词的执行分支记录在 `Game.processCommand`，两处需要人工保持同步。
+
+### 1.5 新增命令的成本（重构前）
+
+以 `look` 为例，最少需要修改两处：在 `CommandWords.validCommands` 中增加 `"look"`，在 `Game.processCommand` 中增加 `else if (commandWord.equals("look"))` 分支；具体行为还需在 `Game` 中新增一个私有方法。
+
+只向 `validCommands` 增加 `"look"` 而不修改 `Game` 时，输入 `look` 后两次提示符之间没有任何输出。该命令词通过了合法性校验，但没有对应分支，因而被静默忽略。若 `look` 需要显示房间物品，还要给 `Room` 增加物品列表与访问方法，并在 `Game.createRooms()` 中放置物品。`Parser` 只切前两个词，`Command` 也只有两个字符串字段，超过两个词的命令无法表达。
+
+原始设计的问题可归结为五点：新增命令必须修改 `Game`，违反开闭原则；命令词表与分派分支是两份需要同步的信息；`Game` 同时承担建房间、主循环、命令分派与命令实现，职责过重；`Command` 只有数据没有行为，命令无法单独测试；命令参数固定为两个词，语法不易扩展。
+
+> 教材图 7-1 中的 5 个类（`Parser`、`CommandWord`/`CommandWords`、`Command`、`Room`、`Game`）属于教材 zuul-bad 与 zuul-with-enums 示例，并非本工程结构。本报告类图均依据本工程代码绘制。
+
+## 二、命令体系重构
+
+### 2.1 方案
+
+`Command` 改为抽象类，保留第二词及 `protected` 的 `getSecondWord()`、`hasSecondWord()`，新增抽象方法 `public abstract void execute(GameContext context)`。命令词由子类身份和注册表键表示，删除 `commandWord` 字段、`getCommandWord()` 与 `isUnknown()`；未知命令由 `UnknownCommand` 表示，不再使用 `null` 标记。
+
+`CommandWords` 由 `String[]` 改为 `LinkedHashMap<String, Function<String, Command>>`，以命令词为键、以接收第二词的工厂为值。`create(word, secondWord)` 查表创建命令，未注册时返回 `UnknownCommand`。使用 `LinkedHashMap` 是为了保证 `help` 的显示顺序。`Parser` 不再判断合法性，只负责切词并调用 `commands.create(word1, word2)`。
+
+`Game.play()` 的主循环改为：
+
+```java
+while (!context.isFinished()) {
+    parser.getCommand().execute(context);
+}
+```
+
+`Game` 删除 `processCommand`、`goRoom`、`quit`、`printHelp`，只保留装配、主循环与欢迎信息。
+
+`execute` 返回 `void` 并接收 `GameContext`，原因如下。若传 `Game`，命令需要调用 `Game` 的私有方法，必须扩大 `Game` 的公开接口，且命令难以脱离 `Game` 测试。若返回 `CommandResult`，结果对象需要承载输出文本、房间变化与结束标志，由 `Game` 再解释这些结果，逻辑会重新回到 `Game`，对当前规模的文本游戏没有必要。`GameContext` 集中保存玩家、输出流、命令词表、结束标志与移动历史，命令只依赖它；`quit` 通过 `context.finish()` 置位，循环以 `isFinished()` 判断是否继续。
+
+注册表存放工厂而非命令实例：命令对象需要保存本次输入的第二词，每次查表创建新对象语义明确，分配代价很小。`Supplier` 不带参数，无法传入第二词。无状态命令加外部传参的复用方式也可行，但一个命令对象将不再对应一次具体输入。
+
+### 2.2 迁移步骤与行为验证
+
+重构分为若干提交，每个提交均保证可编译、可运行：
+
+1. `2b78725`：新增 `GameContext`，将当前房间与输出从 `Game` 移出，主循环与旧 `processCommand` 保持不变，输出一致。
+2. `e25498c`：命令对象化，新增四个命令子类，注册表替换白名单，`Parser` 改为查表，`Game` 删除旧的四个方法。
+3. `2763e45`：为 `GameContext` 与 `Parser` 的构造参数及 `setCurrentRoom` 增加 `Objects.requireNonNull` 校验。
+4. `abcce38`、`19dbbd6`：引入 Maven 与 JUnit 5，新增 6 个测试类、14 个用例。
+
+没有采用“先写空实现、逐个填充”的方式。`Command` 改为抽象类后，旧 `processCommand` 依赖的 `getCommandWord()` 与 `isUnknown()` 已不存在，新旧体系无法共存；若保留抛异常的空实现，中间提交中的游戏无法运行。
+
+重构前在 `2b78725` 上创建标签 `before-command-refactor`，用同一组输入运行旧版与新版，输出文件用 `fc /b` 比较，结果完全一致。之后功能变化产生的输出差异记录在新的 golden 文件中，不属于重构回归。
+
+### 2.3 重构后的类与 UML
+
+| 类 | 职责 |
+|----|------|
+| `Main` | 创建 `Game` 并传入 `System.out`，调用 `play()` |
+| `Game` | 创建房间、注册表、上下文与解析器，运行主循环，放置演示物品 |
+| `GameContext` | 保存玩家、输出流、命令词表、结束标志、移动历史，代理当前房间读写，打印房间信息 |
+| `Parser` | 读取一行并切出前两个词，调用 `CommandWords.create()` |
+| `Command` | 抽象基类，保存第二词，声明 `execute(GameContext)` |
+| `GoCommand` | `go` 命令，按方向移动 |
+| `HelpCommand` | `help` 命令，打印帮助与命令词表 |
+| `QuitCommand` | `quit` 命令，决定是否结束游戏 |
+| `UnknownCommand` | 命令词未注册时的提示 |
+| `LookCommand` | `look` 命令，打印房间描述与物品 |
+| `BackCommand` | `back` 命令，沿历史回退一层 |
+| `TakeCommand` | `take` 命令，将房间物品放入背包 |
+| `DropCommand` | `drop` 命令，将背包物品放回房间 |
+| `ItemsCommand` | `items` 命令，汇总房间与背包物品及重量 |
+| `EatCommand` | `eat` 命令，吃掉可食用物品并提升负重上限 |
+| `CommandWords` | 命令词到命令工厂的注册表 |
+| `Room` | 房间描述、出口表、物品列表与物品行格式化 |
+| `Item` | 物品名称、描述、重量、可拾取标记、食用加成 |
+| `Player` | 玩家姓名、当前房间、背包与负重上限 |
 
 ```mermaid
 classDiagram
@@ -62,6 +169,7 @@ classDiagram
         +stepBack() boolean
         +print(String)
         +println(String)
+        +printCurrentRoom()
         +commandWords() Collection
         +isFinished() boolean
         +finish()
@@ -76,6 +184,8 @@ classDiagram
         +canCarry(Item) boolean
         +take(Item) boolean
         +drop(String) Item
+        +findItem(String) Item
+        +increaseMaxWeight(int)
     }
     class Parser {
         -CommandWords commands
@@ -99,6 +209,7 @@ classDiagram
     class TakeCommand
     class DropCommand
     class ItemsCommand
+    class EatCommand
     class CommandWords {
         -Map registry
         +create(String, String) Command
@@ -115,17 +226,21 @@ classDiagram
         +findItem(String) Item
         +removeItem(Item) boolean
         +getLongDescription() String
+        +getItemString() String
+        +formatItems(List) String
     }
     class Item {
         -String name
         -String description
         -int weight
+        -boolean pickable
+        -int capacityBonus
     }
 
     Main ..> Game : 创建并启动
     Game *-- Parser : 持有
     Game *-- GameContext : 持有
-    Game ..> CommandWords : 装配
+    Game ..> CommandWords : 创建并装配
     Game ..> Item : 放置演示物品
     GameContext --> Player : 持有
     Player --> Room : currentRoom
@@ -141,364 +256,101 @@ classDiagram
     Command <|-- TakeCommand
     Command <|-- DropCommand
     Command <|-- ItemsCommand
+    Command <|-- EatCommand
     Room --> Room : exits 0..*
     Room o-- Item : items 0..*
 ```
 
-读图要点：
+### 2.4 重构后的 `go east` 过程
 
-- `Game` 与 `Parser`、`GameContext` 是**组合**：两者都在构造函数里 `new`，生命周期与 `Game` 一致。
-- `Game` 与 `Room` 是**关联**（经 `Player.currentRoom`）：`Game` 只在 `createRooms()` 里创建房间、连边并放入演示物品，房间的归属是 `exits` 图本身，换房间只是换引用。
-- `GameContext` 与 `Player` 是**组合**：默认玩家由上下文创建；上下文把 `getCurrentRoom()`/`moveTo()` 委托给玩家，移动历史仍由上下文维护，因此传送类移动可以只调 `setCurrentRoom`、不进入历史。
-- `Player` 与 `Room` 是**关联**（当前房间），与 `Item` 是**聚合**（背包物品可来自/回到房间）。
-- `CommandWords` 对 `Command` 是**工厂依赖**：注册表存构造器引用，`create()` 时按命令词 `new` 出具体子类；`Command` 的 9 个子类通过继承共享 `secondWord` 与 `execute` 契约。
-- `Command` 与 `GameContext` 是**参数依赖**：命令只拿到上下文，不依赖 `Game`，因此可以脱离主循环单测。
-- `Room o-- Item`：物品列表由房间持有，物品可被 `take` 到玩家背包、被 `drop` 放回。
+`Parser.getCommand()` 读到 `go east` 后切出两个词，调用 `CommandWords.create("go", "east")`。注册表通过 `GoCommand::new` 创建命令对象。`Game.play()` 调用 `command.execute(context)`，动态分派到 `GoCommand.execute`。该方法在当前房间查到 `east` 对应的 `theater`，调用 `context.moveTo(theater)` 记录历史并切换房间，再调用 `context.printCurrentRoom()` 打印新房间信息。`Game` 不再判断命令词。
 
----
+### 2.5 量化对比
 
-## 三、问题 1：一条 `go east` 从键盘到换房间，经过了哪几个对象？
-
-参与对象：`System.in` / `Scanner`（常驻 `reader` 与临时 `tokenizer`）、`Parser`、`CommandWords`、`GoCommand`、`Game`、`GameContext`、`Player`（持有当前房间）、`Room`（两个实例：`outside`、`theater`）。
-
-| 步 | 调用点 | 发生了什么 |
-|----|--------|-----------|
-| 0 | 终端 | 玩家键入 `go east` + 回车，字符进入标准输入流 |
-| 1 | `Main.main` | `new Game(System.out)` → `Game` 构造函数 |
-| 2 | `Game` 构造函数 | `new CommandWords()` 登记命令；`createRooms()` 建 5 个房间并返回 `outside`；`new GameContext(outside, out, commands)`（内部创建默认 `Player`）；`new Parser(commands)` |
-| 3 | `Main.main` | 调 `game.play()` → `printWelcome()` 经 `context` 打印欢迎语与起点房间描述 |
-| 4 | `Game.play()` | `while (!context.isFinished())` 进入循环，调 `parser.getCommand()` |
-| 5 | `Parser.getCommand()` | 打印 `> `，`reader.nextLine()` 取回整行 `"go east"` |
-| 6 | `Parser.getCommand()` | 临时 `Scanner tokenizer` 切出 `word1="go"`、`word2="east"`；第三个词及以后丢弃 |
-| 7 | `CommandWords.create("go", "east")` | `registry.get("go")` 拿到 `GoCommand::new`，`apply("east")` 构造命令对象 |
-| 8 | `Game.play()` | 拿到 `Command`（实际是 `GoCommand`），调 `execute(context)`——动态分派到 `GoCommand.execute` |
-| 9 | `GoCommand.execute()` | `hasSecondWord()` 为 true，`getSecondWord()` 得 `"east"` |
-| 10 | `GoCommand.execute()` | `context.getCurrentRoom().getExit("east")` 查 `Room.exits`，返回 `theater` |
-| 11 | `GoCommand.execute()` | `context.moveTo(theater)` 完成换房间（先压入历史，`back` 才能回退）；`context.println(theater.getLongDescription())` 打印新房间 |
-| 12 | `Game.play()` | `context.isFinished()` 仍为 false，回到循环开头 |
-
-### 口头版（30 秒，不看代码）
-
-> `Parser` 从标准输入读到 `go east`，切成两个词，把首词交给 `CommandWords` 查表；注册表用 `GoCommand::new` 造出一个携带 `"east"` 的命令对象。命令回到 `Game.play()` 的循环，调用 `execute(context)`，动态分派到 `GoCommand`；它从上下文取当前房间，用 `"east"` 查出口表，找到 `theater` 后写回上下文并打印新房间的描述。`Game` 全程不判断命令种类，只负责"读一条、执行一条"。
-
-重构前的同一链路见附录 A.3，可以对照看 `Game.processCommand()` 的 if-else 是如何消失的。
-
----
-
-## 四、问题 2：Parser 和 CommandWords 为什么要分成两个类？
-
-### 分开的理由
-
-1. **职责不同**：`Parser` 管输入与语法——从哪读、怎么切、怎么构造 `Command`；`CommandWords` 管领域词汇——游戏认识哪些动词、每个动词对应哪个命令类。一个是基础设施，一个是游戏规则。
-2. **变化原因不同（单一职责）**：换输入方式（GUI、网络、回放脚本、测试注入）只改 `Parser`；增删命令只改 `CommandWords`。合并后两类互不相干的改动挤在同一处，回归风险变大。
-3. **可测试性**：`CommandWords.create()` 与 `words()` 是纯函数，不依赖 `System.in`，可以直接断言（`CommandWordsTest` 就是这么做的）。`Parser` 一构造就绑定标准输入，单测必须重定向 `System.in`；若把词表并进去，连"查表"这个最简单的测试也被拖进 IO 环境。
-4. **可复用**：词表同时服务于解析（`create`）和帮助展示（`words` → `HelpCommand`），将来 GUI 生成按钮、命令工厂注册也要这份清单。放在 `CommandWords` 里，一份数据多处使用。
-5. **`Parser` 已经在做太多事**：读一行、切词、查表、造对象；再把词表塞进来，`Parser` 会变成输入层的小型上帝类。
-
-### 合并成一个会怎样
-
-- 词表变成 `Parser` 的私有集合，帮助信息要么继续硬编码，要么让 `Parser` 再开一个"打印命令"的方法——`Parser` 同时是读取器、切词器、词典、帮助文案生成器。
-- 任何"加一个命令词"的改动都会触碰负责输入基础设施的类，改动面与风险面不对等。
-- 想在不碰 `System.in` 的情况下测试词表，做不到；想换输入源，得连词表一起搬。
-- 解析器会同时知道"输入怎么来"和"游戏认识什么"，两类知识的边界消失。
-
-### 重构后的状态
-
-`CommandWords` 已从 `String[]` 白名单变成注册表：它既认词，也负责造出对应的命令对象。这样"哪些词合法"与"每个词做什么"不再分居两处——合法性与行为都挂在同一个注册项上，新增命令只改一个文件的一行。
-
----
-
-## 五、问题 3：加一个命令要改几处？
-
-### 5.1 重构前：2 个类、3 处修改
-
-| # | 位置 | 改什么 | 不改的后果 |
-|---|------|--------|-----------|
-| 1 | `CommandWords` 的 `validCommands` 数组 | 加 `"look"` | 首词校验失败，`Parser` 返回命令词为 null 的 `Command`，打印 `I don't know what you mean...` |
-| 2 | `Game.processCommand()` | 加一个 `else if (commandWord.equals("look"))` 分支 | 命令被认作合法但无分支命中，**静默无任何反应** |
-| 3 | `Game` 类中 | 新增 `private void look(Command command)` 方法 | 没地方写逻辑；每加一个命令，`Game` 就多一个方法 |
-
-当时的实测证据：只往白名单里加 `"look"`、不改 `Game`，运行结果两次提示符之间没有任何输出——命令合法却被吞掉。
-
-若 `look` 要真正看到物品，当时还要改 `Room`（加物品字段与访问器）、`Game.createRooms()`（填充物品）；若引入背包，还要新建 `Player` 并把 `currentRoom` 挪过去。这正是任务书点名的设计缺陷。
-
-### 5.2 重构后：1 个类 + 1 行注册，`Game` 零改动
-
-Day 1 加 `look` 的实际改动：
-
-1. 新增 `LookCommand.java`（61 行，含 Javadoc）；
-2. `CommandWords` 构造器里加一行：`registry.put("look", LookCommand::new);`
-3. `HelpCommandTest` 的期望字符串从 `go  quit  help  ` 改为 `go  quit  help  look  `（help 输出合法变化）；
-4. golden 基线更新为 `out/golden-look.txt`。
-
-**`Game.java` 的 `git diff` 为空**——这是"新增命令只需 1 个类 + 1 行注册"最直接的证据。`processCommand` 的 if-else 链已经不存在了。
-
-`back`、`take`、`drop`、`items` 也遵循同一模式：各自只新增一个命令类与一行注册。`Game` 唯一的改动是在 `createRooms()` 里放了两件演示物品（lab 的 `cookie`、office 的 `book`），命令分派逻辑一行未动。
-
-### 5.3 任务书点名的设计缺陷（重构前）
-
-1. **违反开闭原则（OCP）**：新增一种命令 = 修改已有类 `Game`，命令无法作为独立单元添加。
-2. **双源真相**：白名单管"哪些词合法"，`processCommand` 管"每个词干什么"，靠人工同步；漏改任一处会分别造成"不认识"或"静默无反应"。
-3. **`Game` 是上帝类**：建迷宫、主循环、命令分派、三条命令的具体实现、当前房间状态全压在一个类里。
-4. **没有扩展点与上下文对象**：`Command` 是纯字符串容器，没有 `execute()`，命令拿不到统一状态，无法独立测试。
-5. **`Command`/`Parser` 硬编码"两个词"**：命令语法被写死。
-
----
-
-## 六、重构过程
-
-### 6.1 为什么选 `execute(GameContext)` 返回 `void`
-
-三个候选：
-
-| 方案 | 形态 | 问题 |
-|------|------|------|
-| A | `void execute(Game game)` | 命令要调用 `Game` 的私有方法，得把 `goRoom`/`quit` 提升为 public，命令依赖 `Game` 全部内部结构；`Game` 构造绑定 `System.in`，命令无法单测；还形成 `Command → Game → Command` 的循环依赖 |
-| B | `void execute(GameContext context)` | 多一个上下文类，但命令只依赖窄接口，可脱离主循环测试 |
-| C | `CommandResult execute()` | 结果对象要携带文本、换房、结束标志，等于把上下文换个名字再由 `Game` 解释，分派逻辑绕回来；撤销、回放、网络同步才值得 |
-
-选 **B**。代价是引入 `GameContext`，收益是命令可独立测试；`quit` 通过 `context.finish()` 表达，主循环条件变成 `while (!context.isFinished())`，不再需要 `processCommand` 的 boolean 返回值，也没有引入结果类型。
-
-### 6.2 迁移顺序：每一步都可运行
-
-`Command` 一旦变成抽象类，旧 `processCommand` 依赖的 `getCommandWord()` / `isUnknown()` 就编译失败，因此"先写空实现、逐个填"的做法会让中间几个提交跑不起来。实际采用的顺序是：
-
-1. **`2b78725` 抽出 `GameContext`**：房间状态与输出从 `Game` 移出，仍走旧 `processCommand`，输出不变；
-2. **`e25498c` 命令对象化**：一次性切换 `Command` 抽象化、4 个命令子类、注册表、`Parser` 与 `Game.play`，删除 `processCommand`/`goRoom`/`quit`/`printHelp`——因为类型换了，新旧体系无法共存，只能整批切换；
-3. **`2763e45` 落实 null 契约**：构造器与 setter 补 `Objects.requireNonNull`；
-4. **`19dbbd6` 测试**：6 个测试类、14 个用例；
-5. **back 三步（`0ed4acf`、`4b96c83`、`d30ab38`）**：先加历史 API，再加 `BackCommand` 与注册，最后补测试；
-6. **Day 2 的 `Player` 与背包**：先加 `Player` 与 `GameContext` 委托，再加 `take/drop/items` 三个命令与注册，最后补测试与本文档。
-
-每一提交都满足：`javac -Xlint:all` 0 警告、`mvn -o test` 全绿、游戏可运行。
-
-### 6.3 如何保证行为不变
-
-- 重构前打标签 `before-command-refactor`；
-- 用同一组 10 行输入（空行、`look`、`help`、`go`、`go nowhere`、`go east`、`go west`、`quit now`、`GO`、`quit`）分别跑 tag 版本与新版本；
-- `fc /b golden.txt new.txt` 输出 `no differences encountered`，两个文件哈希相同。
-
-`look` 之后输出**合法变化**（help 多一个词、look 不再报"无法识别"），新的基线另存为 `out/golden-look.txt`，并在提交信息里注明"行为变更"，避免被误认为回归。
-
-### 6.4 量化效果
-
-| 指标 | 重构前 | 重构后 |
+| 项目 | 重构前 | 重构后 |
 |------|--------|--------|
-| `Game.java` 行数 | 240 | 124 |
-| `Game` 中的命令分派 | `processCommand` if-else 链 + `goRoom`/`quit`/`printHelp` | 无（只剩装配、循环、欢迎语） |
-| 命令实现位置 | `Game` 的 3 个私有方法 | 9 个命令类，各自独立 |
-| 背包与负重 | 无 | `Player` 持有背包与上限，`take` 超重时拒绝 |
-| 测试数量 | 0 | 41 |
+| `Game.java` 行数 | 240 | 130 |
+| 命令实现位置 | `Game` 中 4 个相关方法 | 10 个命令类 |
+| 命令分派 | `processCommand` 的 if-else 链 | 注册表查表后多态调用 |
+| 新增一个命令的改动 | 2 个类、至少 3 处 | 新增 1 个命令类，注册表增加 1 行 |
+| 测试用例数 | 0 | 49 |
 
----
+## 三、功能扩充
 
-## 七、功能增量：`look`、`back` 与 `Player`
+### 3.1 `look` 与物品模型
 
-### 7.1 四个定死的设计决定
+`Item` 保存名称、描述、重量、`pickable` 与 `capacityBonus`，字段均为 `final`。名称必须是非空且不含空白字符的单词，以便 `take cookie` 使用第二词表示物品名；重量为正整数。`Room` 增加 `ArrayList<Item> items`，提供 `addItem`、`getItems`（只读视图）、`findItem`、`removeItem`。
 
-| 决定 | 取值 | 理由 |
-|------|------|------|
-| 物品名是否允许空格 | 只允许单词（`cookie`、`book`） | 继续复用"命令词 + 第二词"语法，`take cookie` 无需改 `Function<List<String>, Command>`；`Item` 构造器会拒绝含空白的名称 |
-| 重量类型 | `int`，正整数，单位约定 | 不需要浮点；将来 `items` 命令要统计总重 |
-| 物品列表顺序 | `ArrayList`，插入序 | 输出可预测，测试稳定 |
-| 空房间 `look` 输出 | `There is nothing here.` | 先定死，测试才能逐字节断言 |
+`LookCommand` 打印房间长描述，再打印物品行：空房间输出 `There is nothing here.`，有物品时按加入顺序输出 `Items here: cookie (1), book (3)`。物品行由 `Room.getItemString()` 生成，`look` 注册后 `help` 词表增加一项。该功能没有修改 `Game` 的分派代码，只新增命令类与一行注册。
 
-### 7.2 `look` 输出格式
+### 3.2 `back`
 
-```text
-You are outside the main entrance of the university.
-Exits: east south west
-There is nothing here.
-```
+`GameContext` 增加 `Deque<Room> history`。`moveTo(Room)` 先压入当前房间再切换；`stepBack()` 弹出栈顶并切回，空栈返回 `false`。`setCurrentRoom` 降为包级可见，只负责不记录历史的房间切换，供 `moveTo`、`stepBack` 及将来的传送功能使用。`GoCommand` 改为调用 `moveTo`；`BackCommand` 回退成功后打印上一房间的信息，空栈时输出 `You are at the beginning.`。
 
-有物品时，第二段换成一行：
+### 3.3 `Player`、背包与 `take/drop/items`
 
-```text
-Items here: cookie (1), book (3)
-```
+`Player` 保存姓名、当前房间、物品列表与负重上限（默认 10）。`GameContext` 将当前房间的读写委托给 `Player`，移动历史仍由上下文维护。`Player` 提供 `canCarry`、`take`、`drop`、`findItem`、`getTotalWeight`；`take` 在超限时返回 `false`，`drop` 返回取出的物品或 `null`。
 
-第一段始终是 `Room.getLongDescription()`（描述 + 出口），第二段按物品插入顺序列出名称与重量。
+`TakeCommand` 先查找物品；不存在时输出 `There is no <name> here.`；不可拾取时输出 `You cannot pick that up.`；否则调用 `Player.take(item)`，仅在返回 `true` 时从房间移除并输出 `You take the <name>.`。入包判断只在 `Player.take` 中进行一次，超限时输出 `You cannot carry that much.`，房间物品不变。`DropCommand` 调用 `Player.drop(name)`，成功则放回房间并输出 `You drop the <name>.`，不存在时输出 `You don't have <name>.`。
 
-### 7.3 证据
-
-- `Game.java` 在该提交中零改动；
-- `help` 输出合法变为 `go  quit  help  look  `；
-- 新基线 `out/golden-look.txt` 与旧基线的差异仅两处：`look` 的输出、`help` 的词表。
-
-### 7.4 `back`：把“状态”与“命令”分开
-
-| 决定 | 取值 | 理由 |
-|------|------|------|
-| 历史放在哪 | `GameContext` 的 `Deque<Room>`，与玩家并列 | 移动历史是“游戏进程”的状态，不属于某个房间或命令 |
-| 如何记录 | `moveTo(Room)` 先压栈再切换；`stepBack()` 弹栈 | `go` 只调 `moveTo`，“移动”与“记历史”绑定在一起 |
-| `setCurrentRoom` 怎么办 | 降为包级可见，只做“不记历史”的切换 | 将来的传送房间不应出现在 `back` 历史里；两个入口语义清晰 |
-| 栈空提示 | `You are at the beginning.` | 先定死，测试可逐字节断言 |
-| `back` 打印什么 | 只打印房间长描述，不打印物品 | 物品归 `look` 管，保持命令职责单一 |
-
-`back` 的测试覆盖起点边界、单层回退、多层回退（A→B→C 连按两次 `back` 回到 A）。
-
-### 7.5 `Player`、背包与 `take/drop/items`
-
-`Player` 持有姓名、当前房间、随身物品与负重上限（默认 10）。`GameContext` 把
-`getCurrentRoom()/setCurrentRoom()` 委托给玩家，历史仍留在上下文，因此“玩家位置”和
-“移动历史”各有唯一归属。
-
-物品名沿用 7.1 的单词约定，`take cookie` 仍可用第二词表达，无需改参数模型。
-
-| 命令 | 场景 | 输出 |
-|------|------|------|
-| `take` | 缺参数 | `Take what?` |
-| `take` | 房间没有该物品 | `There is no <name> here.` |
-| `take` | 超过负重上限 | `You cannot carry that much.`（物品留在原处，顺序不变） |
-| `take` | 成功 | `You take the <name>.` |
-| `drop` | 缺参数 | `Drop what?` |
-| `drop` | 背包没有该物品 | `You don't have <name>.` |
-| `drop` | 成功 | `You drop the <name>.` |
-
-`items` 固定输出两行，分别给出房间与背包的物品及总重；背包行在总重后附上负重上限：
+`ItemsCommand` 输出两行，分别汇总房间与背包物品及总重，背包行附带负重上限：
 
 ```text
 Items here: cookie (1), book (3); total 4
 You carry: pen (1); total 1 / 10
 ```
 
-某一侧为空时显示 `none; total 0`（背包行仍显示 `/ 上限`）。`take` 的入包判定只调用
-`Player.take(item)`：它返回 true 后才从房间移除物品，因此“能否放下”只有一个判断源，
-超重时房间物品原样保留。为了能在真实游戏里演示，`Game.createRooms()` 给
-lab 放了一块 `cookie`（重 1）、给 office 放了一本 `book`（重 10）；起点房间保持为空，
-因此既有 golden 基线不受影响。`help` 词表随之变为
-`go  quit  help  look  back  take  drop  items  `。
+`Game.createRooms()` 在 lab 放置 `cookie`（重 1），在 office 放置 `book`（重 10）与 `plant`（重 5，不可拾取）。`book` 取 10 是为了让默认上限 10 在真实游戏中可被触发：先取 `cookie` 再取 `book` 时总重 11，会输出一次超重提示。
 
-`book` 取 10 而不是 3，是为了让默认上限 10 在真实游戏里可以被触发：先捡起 `cookie`（已用 1）
-再捡 `book` 时总重 11 超过上限，打印一次超重提示且 `book` 留在 office。超重路径同时由
-`PlayerTest` 与 `TakeCommandTest` 用自定义上限 2 覆盖（见 8.1）。
+### 3.4 教材练习对齐
 
----
+**进入房间显示物品（练习 7-20）。** `Room.getItemString()` 与 `Room.formatItems(List<Item>)` 统一生成物品行，`GameContext.printCurrentRoom()` 打印房间长描述，并在房间有物品时追加物品行。`GoCommand` 与 `BackCommand` 成功后均调用该方法。进入空房间不追加 `There is nothing here.`，`look` 的输出保持不变。
 
-## 八、测试与验证
+**不可拾取物品（7.12.2）。** 采用布尔字段 `Item.pickable`，而非将重量设为超过上限。原因是 `eat` 会提升负重上限，以重量模拟的不可拾取会在上限提高后失效。3 参构造器默认可拾取，4 参构造器可指定；`TakeCommand` 对 `pickable` 为 `false` 的物品输出 `You cannot pick that up.` 并保留原处。
 
-### 8.1 测试清单（13 个测试类、41 个用例）
+**吃魔法饼干提升负重（练习 7-34）。** `Item.capacityBonus` 表示食用后增加的负重上限，`cookie` 为 5；`Player.maxWeight` 改为可变并新增 `increaseMaxWeight(int)`。`EatCommand` 要求物品已在背包中：缺参数输出 `Eat what?`，未携带输出 `You don't have <name>.`，不可食用输出 `You can't eat that.`，成功则移除物品、提升上限并输出 `You eat the <name>. Your carrying capacity is now <上限>.`。`eat` 注册在最后，`help` 词表为 9 项：`go  quit  help  look  back  take  drop  items  eat`。
 
-| 测试类 | 用例数 | 覆盖点 |
-|--------|--------|--------|
-| `GoCommandTest` | 3 | 缺参数 / 无出口 / 成功移动并更新当前房间 |
-| `QuitCommandTest` | 2 | 无参结束；`quit now` 只提示不结束 |
-| `HelpCommandTest` | 1 | 逐字节校验两个空格、末尾两个空格 |
-| `UnknownCommandTest` | 1 | 提示文案 |
-| `CommandWordsTest` | 4 | 已注册 / 未注册 / null 首词 / 顺序与只读 |
-| `GameContextTest` | 5 | `finish()`、`setCurrentRoom`、null 参数、`moveTo` 压栈、空栈 `stepBack` |
-| `RoomTest` | 4 | 增查、只读视图、插入顺序、`addItem(null)` |
-| `LookCommandTest` | 3 | 空房间、有物品、两次执行顺序稳定 |
-| `BackCommandTest` | 3 | 起点边界、单层回退、多层回退 |
-| `PlayerTest` | 5 | 初始状态、负重累加、超限拒绝、`drop` 取出、取不存在的物品 |
-| `TakeCommandTest` | 4 | 缺参数、物品不存在、成功、超重保留原处 |
+与前一天相比，`out/golden-day3.txt` 只在 `help` 命令词列表一行发生变化，其余输出一致；进入有物品房间时新增物品行属于练习 7-20 的行为变化，由 `GoCommandTest` 与 `BackCommandTest` 覆盖。
+
+## 四、测试与验证
+
+### 4.1 单元测试
+
+测试位于 `test/cn/edu/whut/sept/zuul`，包名与源码一致，使用 JUnit 5。共 14 个测试类、49 个用例：
+
+| 测试类 | 用例数 | 覆盖内容 |
+|--------|--------|----------|
+| `GoCommandTest` | 4 | 缺方向、无出口、移动成功、进入有物品房间显示物品 |
+| `BackCommandTest` | 4 | 起点边界、单层回退、多层回退、回到有物品房间显示物品 |
+| `QuitCommandTest` | 2 | 无参结束、带参只提示 |
+| `HelpCommandTest` | 1 | 帮助文本逐字节比较（含两个空格） |
+| `UnknownCommandTest` | 1 | 未注册命令提示 |
+| `CommandWordsTest` | 4 | 已注册、未注册、null 首词、词表顺序与只读 |
+| `GameContextTest` | 5 | 结束标志、切换房间、null 校验、`moveTo` 压栈、空栈回退 |
+| `RoomTest` | 4 | 添加与查询、只读视图、插入顺序、null 校验 |
+| `LookCommandTest` | 3 | 空房间、有物品、顺序稳定 |
+| `TakeCommandTest` | 5 | 缺参数、物品不存在、成功、超重、不可拾取 |
 | `DropCommandTest` | 3 | 缺参数、未携带、成功放回 |
-| `ItemsCommandTest` | 3 | 空状态、带物品的总览与总重、自定义负重上限 |
+| `ItemsCommandTest` | 3 | 空状态、物品总览、自定义负重上限 |
+| `PlayerTest` | 6 | 初始状态、负重累加、超限拒绝、`drop`、找不到物品、提升上限 |
+| `EatCommandTest` | 4 | 缺参数、未携带、不可食用、吃掉后提升上限 |
 
-断言都是行为级：输出逐字节比较（`System.lineSeparator()` 兼容平台）、状态用 `assertSame`/`assertTrue`、异常用 `assertThrows`。`Parser` 未纳入单测：它绑定 `System.in`、提示符直接写标准输出，属后续可改进点。
+断言以输出与状态为主。输出通过 `ByteArrayOutputStream` 捕获并以 UTF-8 转为字符串比较，换行使用 `System.lineSeparator()`；状态使用 `assertSame`、`assertTrue`、`assertFalse`；异常使用 `assertThrows`。`Parser` 没有单元测试：其构造器绑定 `System.in`，提示符直接写入 `System.out`，输入输出尚未注入，属于后续改进点。
 
-### 8.2 测试输出
+### 4.2 构建与持续集成
 
-```text
-[INFO] Tests run: 41, Failures: 0, Errors: 0, Skipped: 0
-[INFO] BUILD SUCCESS
-```
+`pom.xml` 设置 `maven.compiler.release=17`，`<sourceDirectory>` 与 `<testSourceDirectory>` 分别指向 `src` 和 `test`，未迁移原有源码目录。测试依赖为 JUnit Jupiter 5.10.5，编译器插件 3.13.0，surefire 插件 3.2.5；`.gitignore` 增加 `/target/`。
 
-### 8.3 golden 对比
+新增 `.github/workflows/build.yml`：向 `master` 推送或提交 Pull Request 时，在 ubuntu-latest 上使用 Temurin 17 执行 `mvn -B test`。仓库原有的 `linter.yml` 配置了 `branches-ignore: [master]`，不会在 master 上运行。
 
-- 重构前后：`fc /b` 无差异，哈希一致；
-- 加入 `look` 后：差异仅限 `look` 输出与 `help` 词表，`out/golden-look.txt` 作为功能基线；
-- 加入 `back/take/drop/items` 后：`help` 词表再次合法变化（8 个命令），起点房间仍为空，`look` 输出不变；新基线 `out/golden-day2.txt`。
+### 4.3 验证结果
 
-### 8.4 持续集成
+`mvn -o test` 的结果为 `Tests run: 49, Failures: 0, Errors: 0, Skipped: 0`，构建成功。`javac -Xlint:all` 与 `javadoc -Xdoclint:all -author -version` 均无警告。
 
-`.github/workflows/build.yml` 在 push 或 PR 到 `master` 时使用 Temurin 17 运行
-`mvn -B test`。原有的 `linter.yml` 因 `branches-ignore: [master]` 不会在 master 上
-触发，新工作流补上了真正的构建与测试验证。
+行为验证使用 golden 输出对比：重构前后同一组输入逐字节一致；之后每次功能变化均保存新基线 `out/golden-look.txt`、`out/golden-day2.txt`、`out/golden-day3.txt`，变化均来自命令词表增加及相应功能输出。golden 文件位于 `out/` 目录，该目录已被 `.gitignore` 忽略。
 
----
+## 五、说明与后续工作
 
-## 九、下一步
+原始 `Game.java` 的类注释位于 `package` 声明之前，`javac -Xlint:all` 会报告文档注释未附加到任何声明；已移至类声明之前。统计源码行数需使用 UTF-8 编码读取，否则中文注释在 Windows 默认编码下会被错误解析。
 
-README 要求的“约 3 项”功能扩充已全部落地：`look`、`back`、`Player + take/drop/items`。
-后续可选项：
-
-1. `eat cookie`：lab 中的 magic cookie 已就位，吃掉后提升负重上限（`Player` 增加
-   `increaseMaxWeight`），正好复用 `Item` 的单词命名；
-2. 传送房间：用包级 `setCurrentRoom` 实现“不记历史”的随机移动，验证 `moveTo` 与
-   `setCurrentRoom` 的分工；
-3. 图形界面或网络多人（README 扩展项 6/7），命令对象体系可直接复用；
-4. 新命令继续按“命令类 + 注册一行 + 测试”的方式添加，`Game` 不再改动。
-
----
-
-## 附录 A：重构前的基线
-
-以下内容描述重构前的结构，保留用于对照；行号与命名以原始模板为准。
-
-### A.1 类清单（重构前 6 个类）
-
-| # | 类 | 职责（一句话） | 关键成员 / 方法 |
-|---|----|----------------|-----------------|
-| 1 | `Main` | 程序入口，只做两件事：`new Game()`、`game.play()` | `main(String[])` |
-| 2 | `Game` | 游戏总控：建房间迷宫、跑主循环、if-else 分派命令，并持有当前房间 | `currentRoom`、`parser`；`processCommand()`、`goRoom()`、`quit()`、`printHelp()` |
-| 3 | `Parser` | 读一行、切前两个词、委托白名单校验首词、构造 `Command` | `getCommand()`、`showCommands()` |
-| 4 | `Command` | 命令值对象，只装命令词与第二词 | `isUnknown()`、`hasSecondWord()` |
-| 5 | `CommandWords` | 合法命令词白名单 + 打印词表 | `isCommand()`、`showAll()` |
-| 6 | `Room` | 房间描述 + 出口表 | `setExit()`、`getExit()`、`getLongDescription()` |
-
-### A.2 类间关系（重构前）
-
-```mermaid
-classDiagram
-    class Game {
-        -Room currentRoom
-        -Parser parser
-        +play()
-        -processCommand(Command) boolean
-        -goRoom(Command)
-    }
-    class Parser {
-        -CommandWords commands
-        +getCommand() Command
-        +showCommands()
-    }
-    class Command {
-        -String commandWord
-        -String secondWord
-        +isUnknown() boolean
-    }
-    class CommandWords {
-        -String[] validCommands$
-        +isCommand(String) boolean
-        +showAll()
-    }
-    class Room {
-        -String description
-        -HashMap exits
-    }
-
-    Game *-- Parser
-    Game --> Room : currentRoom
-    Game ..> Command : 消费
-    Parser *-- CommandWords
-    Parser ..> Command : 创建
-    Room --> Room : exits
-```
-
-### A.3 一条 `go east` 的调用链（重构前）
-
-| 步 | 调用点 | 发生了什么 |
-|----|--------|-----------|
-| 0 | 终端 | 键入 `go east` + 回车 |
-| 1 | `Main.main` | `new Game()` → 构造函数建 5 个房间、`currentRoom = outside`、`new Parser()` |
-| 2 | `Game.play()` | 打印欢迎语，进入 `while (!finished)` |
-| 3 | `Parser.getCommand()` | 打印 `> `，读一整行，临时 `Scanner` 切出两个词 |
-| 4 | `CommandWords.isCommand("go")` | 遍历 `validCommands`，命中返回 true |
-| 5 | `Parser.getCommand()` | `new Command("go", "east")` 返回 |
-| 6 | `Game.processCommand()` | `isUnknown()` 为 false，`getCommandWord()` 得 `"go"`，命中 `else if` 分支 |
-| 7 | `Game.goRoom()` | `getSecondWord()` 得 `"east"`，`currentRoom.getExit("east")` 返回 `theater` |
-| 8 | `Game.goRoom()` | `currentRoom = nextRoom`，打印新房间长描述 |
-| 9 | `Game.play()` | `finished` 仍为 false，继续循环 |
-
-当时的口头版：`Parser` 切词并让 `CommandWords` 验词，`Command` 只装两个字符串回到 `Game`，由 `processCommand` 的 if-else 决定调用 `goRoom`；`goRoom` 查出口表并替换 `currentRoom`。**关键点：`Command` 只是数据，"这词能不能用"在 `CommandWords`，"这词干什么"在 `Game.processCommand`——知识被拆到了两处。**
+后续可做的工作包括：为 `Parser` 注入输入输出流以支持单元测试；将命令参数模型扩展为 `List<String>`，以支持多词物品名或参数；利用包级 `setCurrentRoom` 实现不进入历史的传送房间；在此基础上增加图形界面或网络多人模式。

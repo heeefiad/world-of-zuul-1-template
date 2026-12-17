@@ -7,6 +7,8 @@ package cn.edu.whut.sept.zuul;
  * <ul>
  *   <li>缺参数：打印 "Take what?"；</li>
  *   <li>房间里没有该物品：打印 "There is no &lt;name&gt; here."；</li>
+ *   <li>物品不可拾取（{@link Item#isPickable()} 为 false）：打印
+ *       "You cannot pick that up."；</li>
  *   <li>放入后超过负重上限：打印 "You cannot carry that much."，物品留在原处；</li>
  *   <li>成功：物品从房间移到背包，打印 "You take the &lt;name&gt;."。</li>
  * </ul>
@@ -48,6 +50,11 @@ public final class TakeCommand extends Command
 
         if (item == null) {
             context.println("There is no " + name + " here.");
+            return;
+        }
+
+        if (!item.isPickable()) {
+            context.println("You cannot pick that up.");
             return;
         }
 

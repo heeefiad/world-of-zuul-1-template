@@ -160,6 +160,22 @@ public final class GameContext
     }
 
     /**
+     * 打印当前房间的进入信息：先打印长描述；若房间内有物品，再追加一行物品清单。
+     *
+     * 空房间不追加 "There is nothing here."，保持移动输出简洁（look 命令仍会打印
+     * 完整的两段）。go 与 back 成功后都调用本方法，保证“进入房间即显示物品”
+     * 对两种移动方式一致（教材练习 7-20）。
+     */
+    public void printCurrentRoom()
+    {
+        Room room = getCurrentRoom();
+        println(room.getLongDescription());
+        if (!room.getItems().isEmpty()) {
+            println(room.getItemString());
+        }
+    }
+
+    /**
      * 取全部合法命令词，按注册顺序返回。
      *
      * @return 只读的命令词集合，供 help 命令展示

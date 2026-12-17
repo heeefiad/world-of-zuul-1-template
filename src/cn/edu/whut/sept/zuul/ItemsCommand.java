@@ -12,8 +12,9 @@ import java.util.List;
  * </pre>
  *
  * 背包行在总重后附上负重上限（{@code total 已用 / 上限}）。某一侧为空时显示
- * {@code none} 与 {@code total 0}（背包仍显示 {@code / 上限}）。与 look 的分工：
- * look 是“看一眼房间”，items 是“清点房间与背包的总量”。
+ * {@code none} 与 {@code total 0}（背包仍显示 {@code / 上限}）。物品列表的格式
+ * 复用 {@link Room#formatItems(java.util.List)}，与 look/进入房间的显示一致。
+ * 与 look 的分工：look 是“看一眼房间”，items 是“清点房间与背包的总量”。
  *
  * @author heeefiad
  * @version 1.0
@@ -41,32 +42,9 @@ public final class ItemsCommand extends Command
         List<Item> here = context.getCurrentRoom().getItems();
         List<Item> carried = context.getPlayer().getItems();
 
-        context.println("Items here: " + describe(here) + "; total " + totalWeight(here));
-        context.println("You carry: " + describe(carried) + "; total " + totalWeight(carried)
+        context.println("Items here: " + Room.formatItems(here) + "; total " + totalWeight(here));
+        context.println("You carry: " + Room.formatItems(carried) + "; total " + totalWeight(carried)
                 + " / " + context.getPlayer().getMaxWeight());
-    }
-
-    /**
-     * 把物品列表拼成 "name (weight), name (weight)" 形式；空列表返回 "none"。
-     *
-     * @param items 待描述的物品列表
-     * @return 单行描述
-     */
-    private String describe(List<Item> items)
-    {
-        if (items.isEmpty()) {
-            return "none";
-        }
-
-        StringBuilder text = new StringBuilder();
-        for (int i = 0; i < items.size(); i++) {
-            if (i > 0) {
-                text.append(", ");
-            }
-            Item item = items.get(i);
-            text.append(item.getName()).append(" (").append(item.getWeight()).append(")");
-        }
-        return text.toString();
     }
 
     /**

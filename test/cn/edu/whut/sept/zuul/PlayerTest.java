@@ -69,4 +69,14 @@ class PlayerTest
 
         assertNull(player.drop("cookie"));
     }
+
+    @Test
+    void increaseMaxWeightRaisesLimit()
+    {
+        Player player = new Player("tester", new Room("hall"), 10);
+
+        player.increaseMaxWeight(5);
+
+        assertEquals(15, player.getMaxWeight());
+    }
 }

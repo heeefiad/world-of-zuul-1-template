@@ -5,12 +5,14 @@ package cn.edu.whut.sept.zuul;
  *
  * 行为：
  * <ul>
- *   <li>历史非空：回退到上一个房间，并打印该房间的长描述（与 go 一致）；</li>
+ *   <li>历史非空：回退到上一个房间，打印该房间的长描述；房间有物品时再追加一行
+ *       物品清单（与 go 一致）；</li>
  *   <li>历史为空（已经在起点）：打印 "You are at the beginning."，房间不变。</li>
  * </ul>
  *
- * 与 look 的分工：back 只打印房间描述与出口，不打印物品；物品信息始终由
- * look 负责，保持每个命令职责单一。
+ * 与 look 的分工：back 只打印房间描述、出口与物品清单，不打印背包；背包汇总
+ * 归 items 管，保持每个命令职责单一。物品行文本由 {@link Room#getItemString()}
+ * 生成，与 look 使用同一份格式。
  *
  * 第二词被忽略（与 help/look 一致），back 不接受参数。
  *
@@ -38,7 +40,7 @@ public final class BackCommand extends Command
     public void execute(GameContext context)
     {
         if (context.stepBack()) {
-            context.println(context.getCurrentRoom().getLongDescription());
+            context.printCurrentRoom();
         }
         else {
             context.println("You are at the beginning.");

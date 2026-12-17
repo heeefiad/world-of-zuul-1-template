@@ -3,7 +3,8 @@
  *
  * 本包实现一个简单的文本冒险游戏：玩家在若干房间组成的迷宫中移动，
  * 用 help 查看可用命令，用 look 查看房间物品，用 back 逐层回退，
- * 用 take/drop 拾取或丢弃物品，用 items 清点总量，用 quit 退出。
+ * 用 take/drop 拾取或丢弃物品，用 items 清点总量，用 eat 吃掉魔法饼干，
+ * 用 quit 退出。
  *
  * 本包各类的职责：
  * <ul>
@@ -14,7 +15,8 @@
  *   <li>{@link Command}：可执行命令的抽象基类；</li>
  *   <li>{@link GoCommand}、{@link HelpCommand}、{@link QuitCommand}、
  *       {@link UnknownCommand}、{@link LookCommand}、{@link BackCommand}、
- *       {@link TakeCommand}、{@link DropCommand}、{@link ItemsCommand}：各命令的具体行为；</li>
+ *       {@link TakeCommand}、{@link DropCommand}、{@link ItemsCommand}、
+ *       {@link EatCommand}：各命令的具体行为；</li>
  *   <li>{@link Player}：姓名、当前房间、背包与负重上限。</li>
  *   <li>{@link CommandWords}：命令词到命令对象的注册表；</li>
  *   <li>{@link Room}：房间的描述、出口表与物品列表；</li>

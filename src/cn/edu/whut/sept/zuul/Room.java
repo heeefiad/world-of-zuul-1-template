@@ -16,8 +16,9 @@ import java.util.Set;
  * 中的连线决定。物品按加入顺序保存在 {@link ArrayList} 中，便于输出可预测、
  * 测试稳定。
  *
- * 本类只负责房间自身的数据：不保存玩家位置，不处理命令，也不知道自己在迷宫中
- * 的坐标。
+ * 本类只负责房间自身的数据与物品行的格式化：不保存玩家位置，不处理命令，也不
+ * 知道自己在迷宫中的坐标。物品描述行由本类生成（{@link #getItemString()} 与
+ * {@link #formatItems(List)}），由各命令决定何时打印（对应教材 7-21 的职责划分）。
  *
  * @author Michael Kölling and David J. Barnes
  * @author heeefiad（Javadoc 标注；原始实现见上）
@@ -165,5 +166,48 @@ public class Room
     public boolean removeItem(Item item)
     {
         return items.remove(Objects.requireNonNull(item, "item 不能为 null"));
+    }
+
+    /**
+     * 取房间物品的单行描述。
+     *
+     * 空房间返回 "There is nothing here."；否则返回
+     * "Items here: name (weight), ..."（按物品插入顺序）。
+     *
+     * @return 物品描述行
+     */
+    public String getItemString()
+    {
+        if (items.isEmpty()) {
+            return "There is nothing here.";
+        }
+        return "Items here: " + formatItems(items);
+    }
+
+    /**
+     * 把物品列表拼成 "name (weight), name (weight)" 形式；空列表返回 "none"。
+     *
+     * 供 {@link #getItemString()} 与 items 命令（描述玩家背包）复用，避免两处
+     * 各写一遍格式。
+     *
+     * @param items 待描述的物品列表，不能为 null
+     * @return 单行描述
+     */
+    public static String formatItems(List<Item> items)
+    {
+        Objects.requireNonNull(items, "items 不能为 null");
+        if (items.isEmpty()) {
+            return "none";
+        }
+
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) {
+                text.append(", ");
+            }
+            Item item = items.get(i);
+            text.append(item.getName()).append(" (").append(item.getWeight()).append(")");
+        }
+        return text.toString();
     }
 }

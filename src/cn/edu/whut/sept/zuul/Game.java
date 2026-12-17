@@ -87,8 +87,10 @@ public class Game
         office.setExit("west", lab);
 
         // put some items in the rooms
-        lab.addItem(new Item("cookie", "a magic cookie", 1));
+        // cookie 吃掉后增加 5 点负重上限；plant 是固定陈设，不可拾取
+        lab.addItem(new Item("cookie", "a magic cookie", 1, true, 5));
         office.addItem(new Item("book", "a heavy dusty book", 10));
+        office.addItem(new Item("plant", "a potted plant", 5, false));
 
         return outside;  // start game outside
     }
